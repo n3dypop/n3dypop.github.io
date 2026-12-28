@@ -42,6 +42,8 @@ export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 10, 10000);
+  /** What the silver mirrors has been read. */
+  readonly ready: Promise<void>;
   private readonly lightCamera = new THREE.OrthographicCamera();
   private readonly shadowTarget: THREE.WebGLRenderTarget;
   private readonly glowTarget?: THREE.WebGLRenderTarget;
@@ -67,7 +69,9 @@ export class Stage {
     light.uShadow.value = depth;
     light.uShadowTexel.value = 1 / size;
     light.uMasks.value = makeMasks();
-    light.uRoom.value = makeRoom();
+    const room = makeRoom();
+    light.uRoom.value = room.texture;
+    this.ready = room.ready;
 
     if (opts.glow && canGather(this.renderer.getContext() as WebGL2RenderingContext)) {
       this.glowTarget = new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat, type: THREE.HalfFloatType, depthBuffer: false });

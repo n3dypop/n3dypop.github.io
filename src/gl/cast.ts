@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAST_PLACE, glass, liquid, silver, stone } from './silver';
+import { CAST_PLACE, glass, liquid, silver, stain, stone } from './silver';
 
 /** One piece of a figure. Pieces of the same name move together; "a/b" sits on "a". */
 export interface CastPart {
@@ -93,7 +93,7 @@ export function samples(): THREE.Group {
   g.setAttribute('facing', new THREE.BufferAttribute(new Int16Array(6), 2, true));
   g.setAttribute('open', new THREE.BufferAttribute(new Uint8Array(3), 1, true));
   const group = new THREE.Group();
-  const kinds: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material }[] = [silver(CAST_PLACE), stone(CAST_PLACE, '#fff', true), liquid(CAST_PLACE, '#fff'), glass(CAST_PLACE)];
+  const kinds: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material }[] = [silver, (p: string) => stone(p, '#fff', true), (p: string) => liquid(p, '#fff'), glass, (p: string) => stain(p, '#fff')].map((make) => make(CAST_PLACE));
   for (const m of kinds) {
     const mesh = new THREE.Mesh(g, m.show);
     mesh.userData.depth = m.depth;
@@ -166,6 +166,14 @@ export class Figure {
     mesh.userData.glow = p.bright ? m.glow : undefined;
     mesh.userData.bright = p.bright;
     if (p.kind === 'glass') mesh.renderOrder = 20;
+    if (p.kind === 'liquid' || (p.kind === 'stone' && !gem.pearl)) {
+      // Its shadow is coloured light, which goes onto the wall once that is there.
+      const shade = new THREE.Mesh(p.geometry, stain(CAST_PLACE, gem.colour, p.kind === 'liquid' ? this.liquid!.uniforms.uLevel : undefined).show);
+      shade.frustumCulled = false;
+      shade.renderOrder = 11;
+      mesh.add(shade);
+      mesh.userData.depth = undefined;
+    }
     return mesh;
   }
 

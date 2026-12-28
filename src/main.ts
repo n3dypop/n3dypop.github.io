@@ -316,12 +316,14 @@ function start() {
   layout();
   // The words are there already. The picture follows with the name, or without it if that is long in coming.
   const patience = new Promise((r) => setTimeout(r, 6000));
-  void Promise.all([stage.prepare([samples(), wall.mesh, ...line.meshes]), Promise.race([name.loaded, patience])]).then(() => {
-    last = performance.now();
-    begun = true;
-    requestAnimationFrame(frame);
-    return game.prepare();
-  });
+  void Promise.all([stage.ready, stage.prepare([samples(), wall.mesh, ...line.meshes]), Promise.race([name.loaded, patience])])
+    .then(() => {
+      last = performance.now();
+      begun = true;
+      requestAnimationFrame(frame);
+      return game.prepare();
+    })
+    .catch(flatten);
   if (import.meta.env.DEV) Object.assign(window, { stage, name, line, day, game, sound, light });
 }
 

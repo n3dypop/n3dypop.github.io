@@ -193,7 +193,7 @@ void main() {
   shine = mix(shine, 0.96, collar);
   bounce = normalize(mix(bounce, reflect(ray, normalize(n + spin(vTurn, vec3(0.0, m.yz)) * 1.6)), collar));
   c += mirror(world, bounce, mix(blur, 0.12, collar)) * shine;
-  c += (sun + sky) * pane * glint(reflect(ray, normalize(mix(n, shape, 0.45)))) * (1.0 - collar);
+  c += (sun + sky) * pane * glint(reflect(ray, normalize(mix(n, shape, 0.45))), 0.03) * (1.0 - collar);
   c *= mix(1.0, 0.10, smoothstep(wide + px, wide, hole));
   c *= clamp(1.0 - 0.95 * (crowd(n, vNear) + crowd(n, vNearer)), 0.16, 1.0);
 
