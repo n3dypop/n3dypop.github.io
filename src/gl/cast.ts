@@ -93,7 +93,7 @@ export function samples(): THREE.Group {
   g.setAttribute('facing', new THREE.BufferAttribute(new Int16Array(6), 2, true));
   g.setAttribute('open', new THREE.BufferAttribute(new Uint8Array(3), 1, true));
   const group = new THREE.Group();
-  const kinds: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material }[] = [silver, (p: string) => stone(p, '#fff', true), (p: string) => liquid(p, '#fff'), glass, (p: string) => stain(p, '#fff')].map((make) => make(CAST_PLACE));
+  const kinds: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material }[] = [silver, (p: string) => stone(p, '#fff', 1), (p: string) => liquid(p, '#fff'), glass, (p: string) => stain(p, '#fff')].map((make) => make(CAST_PLACE));
   for (const m of kinds) {
     const mesh = new THREE.Mesh(g, m.show);
     mesh.userData.depth = m.depth;
@@ -103,10 +103,10 @@ export function samples(): THREE.Group {
   return group;
 }
 
-export interface Gem {
-  colour: string;
-  pearl?: boolean;
-}
+/** What a figure is set with: a pearl, an opal, or stones of these colours, one after the other. */
+export type Stone = 'pearl' | 'opal' | `#${string}`;
+
+const WHITE = { pearl: { kind: 1, colour: '#f3ebe8' }, opal: { kind: 2, colour: '#dfe7ea' } } as const;
 
 /** Room for where the eye sees the corners of one part. */
 let spots = new Float32Array(0);
@@ -119,7 +119,7 @@ function aside(ax: number, ay: number, bx: number, by: number) {
   return Math.hypot(ax + x * t, ay + y * t);
 }
 
-/** A figure on the page: silver, its stone, and the parts that move. */
+/** A figure on the page: silver, its stones, and the parts that move. */
 export class Figure {
   readonly root = new THREE.Group();
   /** By name; each turns about its own pivot. */
@@ -130,14 +130,17 @@ export class Figure {
   private readonly solid: THREE.Mesh[] = [];
   private readonly own = { uHeld: { value: 0 } };
   readonly silver = silver(CAST_PLACE, this.own);
-  readonly stone;
+  private readonly stones: ReturnType<typeof stone>[];
   liquid?: ReturnType<typeof liquid>;
 
-  constructor(cast: Cast, gem: Gem) {
+  constructor(cast: Cast, set: Stone) {
     this.hang = cast.hang;
     this.lo = cast.lo;
     this.hi = cast.hi;
-    this.stone = stone(CAST_PLACE, gem.colour, !!gem.pearl, this.own);
+    const white = set === 'pearl' || set === 'opal' ? WHITE[set] : undefined;
+    const colours = white ? [white.colour] : set.split(' ');
+    this.stones = colours.map((c) => stone(CAST_PLACE, c, white?.kind ?? 0, this.own));
+    let n = 0;
     for (const p of cast.parts) {
       let path = '';
       let host = this.root;
@@ -154,7 +157,8 @@ export class Figure {
         }
         host = group;
       }
-      host.add(this.mesh(p, gem));
+      const i = p.kind === 'stone' ? n++ % colours.length : 0;
+      host.add(this.mesh(p, this.stones[i]!, colours[i]!, set !== 'pearl'));
     }
   }
 
@@ -237,14 +241,14 @@ export class Figure {
     return { off: still || off < 8 ? off : Infinity, front };
   }
 
-  private mesh(p: CastPart, gem: Gem) {
+  private mesh(p: CastPart, set: ReturnType<typeof stone>, colour: string, clear: boolean) {
     p.geometry.computeBoundingBox();
     let m: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material };
     if (p.kind === 'silver') m = this.silver;
-    else if (p.kind === 'stone') m = this.stone;
+    else if (p.kind === 'stone') m = set;
     else if (p.kind === 'glass') m = glass(CAST_PLACE, this.own);
     else {
-      this.liquid = liquid(CAST_PLACE, gem.colour, this.own);
+      this.liquid = liquid(CAST_PLACE, colour, this.own);
       const { min, max } = p.geometry.boundingBox!;
       this.liquid.uniforms.uInside.value.set((min.x + max.x) / 2, (min.y + max.y) / 2, (max.x - min.x) / 2, (max.y - min.y) / 2);
       m = this.liquid;
@@ -256,10 +260,10 @@ export class Figure {
     mesh.userData.glow = p.bright ? m.glow : undefined;
     mesh.userData.bright = p.bright;
     if (p.kind === 'glass') mesh.renderOrder = 20;
-    if (p.kind === 'liquid' || (p.kind === 'stone' && !gem.pearl)) {
+    if (p.kind === 'liquid' || (p.kind === 'stone' && clear)) {
       // Its shadow is coloured light, which goes onto the wall once that is there.
       const own = p.kind === 'liquid' ? { ...this.own, uLevel: this.liquid!.uniforms.uLevel } : this.own;
-      const shade = new THREE.Mesh(p.geometry, stain(CAST_PLACE, gem.colour, own).show);
+      const shade = new THREE.Mesh(p.geometry, stain(CAST_PLACE, colour, own).show);
       shade.frustumCulled = false;
       shade.renderOrder = 11;
       mesh.add(shade);
@@ -271,7 +275,7 @@ export class Figure {
 
   set shine(v: number) {
     this.silver.uniforms.uShine.value = v * 0.5;
-    this.stone.uniforms.uShine.value = v;
+    for (const s of this.stones) s.uniforms.uShine.value = v;
     if (this.liquid) this.liquid.uniforms.uShine.value = v;
   }
 

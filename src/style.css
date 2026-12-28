@@ -19,13 +19,6 @@
   --dusk: #5b3a53;
   --night: #1b1020;
 
-  /* The stones. */
-  --rust: #d4552a;
-  --javascript: #e0a21c;
-  --python: #5f9a6a;
-  --cpp: #8d4fa3;
-  --documents: #f3ebe8;
-
   /* Small plates, which are pale in the dark. */
   --plate: var(--ink);
   --mark: var(--pale);
@@ -318,18 +311,6 @@ html:not(.flat, .named) #name {
 .works__touch button:is(:hover, [aria-pressed='true']) {
   text-decoration-thickness: 3px;
 }
-.gems {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 20px;
-  margin-top: 14px;
-  font-size: 14px;
-}
-.gems li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 /* A cabochon: light goes in at the top and gathers below. */
 .gem {
   flex: none;
@@ -341,20 +322,11 @@ html:not(.flat, .named) #name {
     radial-gradient(circle at 68% 74%, #fff9, #fff0 52%),
     var(--stone);
 }
-.gem--rust {
-  --stone: var(--rust);
+.gem--opal {
+  --stone: conic-gradient(#f2b8c0, #f3e6a8, #a9e3c2, #a8cdf2, #cdb6ee, #f2b8c0);
 }
-.gem--javascript {
-  --stone: var(--javascript);
-}
-.gem--python {
-  --stone: var(--python);
-}
-.gem--cpp {
-  --stone: var(--cpp);
-}
-.gem--documents {
-  --stone: var(--documents);
+.gem--pearl {
+  --stone: #f3ebe8;
   box-shadow: 0 0 0 1px #2a142433;
 }
 
@@ -534,15 +506,10 @@ html:not(.flat) .work__more {
   --cut: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 12px 2px 10px;
+  padding: 2px 12px;
   background: var(--plate);
   color: var(--mark);
   font-size: 14px;
-}
-.punch .gem {
-  width: 10px;
-  height: 10px;
 }
 .work__about {
   margin-top: 14px;

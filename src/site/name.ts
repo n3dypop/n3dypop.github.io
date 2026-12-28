@@ -3,7 +3,6 @@ import { Figure, loadCast, type CastPart } from '../gl/cast';
 import { light, smooth } from '../gl/light';
 import type { P3 } from '../gl/chain';
 import type { Line } from './line';
-import { GEMS } from './gems';
 import { isSmall, type Box, type Scene } from './scene';
 
 const WORD = [...'n3dypop'];
@@ -54,7 +53,7 @@ export class Name {
     this.loaded = loadCast('name').then((cast) => {
       for (const l of this.letters) {
         const part: CastPart = cast.parts.find((p) => p.name === l.ch)!;
-        l.figure = new Figure({ ...cast, parts: [{ ...part, name: 'body', pivot: [0, 0, 0] }] }, GEMS.documents);
+        l.figure = new Figure({ ...cast, parts: [{ ...part, name: 'body', pivot: [0, 0, 0] }] }, 'pearl');
         l.figure.root.rotation.order = 'ZXY';
         this.group.add(l.figure.root);
       }

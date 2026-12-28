@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { Figure, loadCast } from '../gl/cast';
+import { Figure, loadCast, type Stone } from '../gl/cast';
 import { Chain, drape, type P3 } from '../gl/chain';
 import { light } from '../gl/light';
 import { silverMesh } from '../gl/silver';
 import { Studs } from '../gl/studs';
 import { MOVES, type Move } from './moves';
-import { GEMS, type GemName } from './gems';
 import { type Name } from './name';
 import { isSmall, type Box, type Scene } from './scene';
 
@@ -13,7 +12,7 @@ type Size = 'small' | 'large' | 'moon';
 
 export interface Item {
   figure: string;
-  gem: GemName;
+  stone: Stone;
   size: Size;
   charm?: Figure;
   move?: Move;
@@ -104,13 +103,13 @@ export class Line {
     return [this.chain.mesh, this.studs.mesh, this.items[0]!.ring];
   }
 
-  add(figure: string, gem: GemName, size: Size): Item {
+  add(figure: string, stone: Stone, size: Size): Item {
     const ring = silverMesh(this.ringShape);
     ring.visible = false;
     this.group.add(ring);
     const i = this.items.length;
     const item: Item = {
-      figure, gem, size, loading: false, ring, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1, drawn: 1, home: new THREE.Vector3(), x: 0,
+      figure, stone, size, loading: false, ring, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1, drawn: 1, home: new THREE.Vector3(), x: 0,
       angle: 0, speed: 0, turn: 0, turnSpeed: 0, wantTurn: 0, held: 0, shine: 0, phase: i * 1.7,
     };
     this.items.push(item);
@@ -252,7 +251,7 @@ export class Line {
     if (it.loading) return;
     it.loading = true;
     void loadCast(it.figure).then((cast) => {
-      it.charm = new Figure(cast, GEMS[it.gem]);
+      it.charm = new Figure(cast, it.stone);
       it.move = MOVES[it.figure]?.(it.charm);
       this.group.add(it.charm.root);
       it.turn = -0.5;

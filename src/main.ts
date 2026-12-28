@@ -127,7 +127,7 @@ function start() {
   const name = new Name(scene);
   name.onHang = () => root.classList.add('named');
   const dark = new Dark(scene, line, sound, () => (dirty = 2));
-  const moon = line.add('crescent', 'documents', 'moon');
+  const moon = line.add('crescent', 'pearl', 'moon');
   const game = new Game({
     scene,
     sound,

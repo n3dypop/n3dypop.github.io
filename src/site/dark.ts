@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { SCALE } from '../audio/song';
 import type { Sound } from '../audio/sound';
+import type { Stone } from '../gl/cast';
 import { light, smooth } from '../gl/light';
-import type { GemName } from './gems';
 import type { Item, Line } from './line';
 import { boxOf, isSmall, type Box, type Scene } from './scene';
 
@@ -67,7 +67,7 @@ export class Dark {
       const large = el.matches('.work--large');
       return {
         el,
-        item: line.add(el.dataset.figure!, el.dataset.gem as GemName, large ? 'large' : 'small'),
+        item: line.add(el.dataset.figure!, el.dataset.stone as Stone, large ? 'large' : 'small'),
         large,
         stage: el.querySelector<HTMLElement>('.work__stage')!,
         img: el.querySelector('img'),

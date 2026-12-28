@@ -1,6 +1,6 @@
 /** The works on the chain, and the HTML they are written into at build time. */
 
-import type { GemName } from './site/gems';
+import type { Stone } from './gl/cast';
 
 interface Text {
   ja: string;
@@ -24,8 +24,8 @@ interface Work {
   repo: string;
   /** Silver charm in public/silver. */
   figure: string;
-  /** The stone it is set with. */
-  gem: GemName;
+  /** What it is set with, in a colour that is the work's own. */
+  stone: Stone;
   title: string;
   /** One line, for where it hangs small. */
   short?: Text;
@@ -58,7 +58,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'pal-edit',
         figure: 'pal-edit',
-        gem: 'rust',
+        // The marks on its map.
+        stone: '#50d6cc',
         title: 'Pal Edit',
         about: {
           ja: 'Palworldのセーブデータを編集し、ゲームのデータも引けるアプリ。上書きの前に、元のファイルを必ずZIPで残します。',
@@ -81,7 +82,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'headroom',
         figure: 'headroom',
-        gem: 'rust',
+        // The ring in its icon.
+        stone: '#9aa0ff',
         title: 'Headroom',
         short: { ja: 'AIの利用枠の残りを、iPhoneのウィジェットで', en: 'What is left of your AI limits, in an iPhone widget' },
         about: {
@@ -105,7 +107,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'cableloom',
         figure: 'cableloom',
-        gem: 'cpp',
+        // The sockets of a PC: green plays, pink records.
+        stone: '#a8d93f #ff8fb8',
         title: 'Cableloom',
         short: { ja: 'Windowsの中に張る、仮想のオーディオケーブル', en: 'Virtual audio cables inside Windows' },
         about: {
@@ -125,7 +128,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'CharArt.rs',
         figure: 'charart',
-        gem: 'rust',
+        // It takes on the colours of any picture.
+        stone: 'opal',
         title: 'CharArt.rs',
         about: {
           ja: '画像、GIF、動画を文字の絵に変えるコマンド。ASCII、点字、半角ブロックを使い分け、色つきでも出せます。設定の自動調整つき。',
@@ -147,7 +151,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'Matea',
         figure: 'matea',
-        gem: 'rust',
+        // Matcha.
+        stone: '#9cbf55',
         title: 'Matea',
         short: { ja: 'ターミナルのUIを作る、Rustのフレームワーク', en: 'A Rust framework for terminal interfaces' },
         about: {
@@ -176,7 +181,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'casebmc',
         figure: 'casebmc',
-        gem: 'rust',
+        // What the LEDs of the case shine in until told otherwise.
+        stone: '#0a1aff',
         title: 'casebmc',
         about: {
           ja: 'Raspberry Pi 5のケースを見守る常駐プログラム。ファン、有機ELの画面、LED、電源ボタン、UPSを受け持ちます。止まったときは、ファンが回る側に倒れます。',
@@ -199,7 +205,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'casebmc-server',
         figure: 'casebmc-server',
-        gem: 'rust',
+        // All well, on its dashboard.
+        stone: '#74d39c',
         title: 'casebmc-server',
         short: { ja: '小さな自宅サーバーの世話を、systemdの上でまとめて', en: 'Runs a small home server through systemd' },
         about: {
@@ -228,7 +235,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'repo-autopilot',
         figure: 'repo-autopilot',
-        gem: 'javascript',
+        // The sky an autopilot flies in.
+        stone: '#5bb8ea',
         title: 'repo-autopilot',
         about: {
           ja: 'リポジトリにAIの点検係をつける、GitHub Actionsのワークフロー集。Claude CodeとOpenAIのAPIが互いの仕事を確かめ、書き込みの前には機械的な検査が必ず入ります。',
@@ -250,7 +258,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'CodexPulse',
         figure: 'codexpulse',
-        gem: 'python',
+        // A pulse.
+        stone: '#e8274f',
         title: 'CodexPulse',
         short: { ja: 'Codexの使用状況をDiscordに知らせるボット', en: 'A Discord bot that watches Codex usage' },
         about: {
@@ -264,7 +273,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'media-studio',
         figure: 'media-studio',
-        gem: 'javascript',
+        // The coating of a lens.
+        stone: '#b35ae0',
         title: 'Media Studio',
         short: { ja: '手元のPCで動かす、画像などの制作環境', en: 'A local setup for making images and more' },
         about: {
@@ -278,7 +288,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'dsh-plugins',
         figure: 'dsh-plugins',
-        gem: 'javascript',
+        // The accent it starts with.
+        stone: '#4176e6',
         title: 'DSH Plugins',
         short: { ja: 'DeepSeek Harnessに足す4つの拡張', en: 'Four extensions for DeepSeek Harness' },
         about: {
@@ -291,7 +302,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'agent-combination-skills',
         figure: 'agent-combination',
-        gem: 'documents',
+        // Paper.
+        stone: 'pearl',
         title: 'agent-combination',
         short: { ja: 'AIどうしが同じプロジェクトで働くためのスキル', en: 'A skill for agents that share a project' },
         about: {
@@ -305,7 +317,8 @@ const FAMILIES: Family[] = [
       {
         repo: 'ToolkitDevelopment-Vault',
         figure: 'vault',
-        gem: 'documents',
+        // The purple of Obsidian.
+        stone: '#7c3aed',
         title: 'ToolkitDevelopment-Vault',
         short: { ja: '判断のしかたと、文書のひな形の本棚', en: 'A bookshelf of guides and templates' },
         about: {
@@ -337,13 +350,18 @@ const named = (w: Work) => escape(w.title).replace(/([a-z])([A-Z])/g, '$1<wbr>$2
 /** Shares in parts per thousand, the way silver is stamped. */
 const fine = (percent: number) => Math.round(percent * 10);
 
-const gem = (w: Work) => `<i class="gem gem--${w.gem}" aria-hidden="true"></i>`;
+/** Its stone once more, before the name. */
+function gem({ stone }: Work): string {
+  if (stone === 'pearl' || stone === 'opal') return `<i class="gem gem--${stone}" aria-hidden="true"></i>`;
+  const [one, two] = stone.split(' ');
+  return `<i class="gem" style="--stone:${two ? `linear-gradient(90deg,${one} 50%,${two} 50%)` : one}" aria-hidden="true"></i>`;
+}
 
 function hallmark(w: Work): string {
-  if (w.madeNote) return `<b class="punch">${gem(w)}${both(w.madeNote)}</b>${w.madeMore ? `<span>${both(w.madeMore)}</span>` : ''}`;
+  if (w.madeNote) return `<b class="punch">${both(w.madeNote)}</b>${w.madeMore ? `<span>${both(w.madeMore)}</span>` : ''}`;
   const [main, ...rest] = w.made;
   const others = rest.map(([name, share]) => `<span>${escape(name)} ${fine(share)}</span>`).join(' ');
-  return `<b class="punch">${gem(w)}${escape(main![0])} ${fine(main![1])}</b> ${others}`;
+  return `<b class="punch">${escape(main![0])} ${fine(main![1])}</b> ${others}`;
 }
 
 /** Everything there is to say about a work. */
@@ -373,7 +391,7 @@ function screen({ file, size: [w, h], alt, note, link }: Screen, button = ''): s
 }
 
 const article = (w: Work, n: number, size: string, inside: string) => `
-<article class="work work--${size}" id="${w.repo}" data-figure="${w.figure}" data-gem="${w.gem}">
+<article class="work work--${size}" id="${w.repo}" data-figure="${w.figure}" data-stone="${w.stone}">
   <div class="work__stage" style="--x:${n % 5};--y:${Math.floor(n / 5)}"></div>${inside}
 </article>`;
 

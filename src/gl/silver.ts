@@ -142,6 +142,12 @@ void main() {
 }
 `;
 
+/**
+ * On the way into the dark a thing thins out, pixel by pixel. Where derivatives are taken
+ * this comes last, for a pixel that has gone leaves its neighbours without them.
+ */
+const GONE = '  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;';
+
 const SHOW = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -157,7 +163,6 @@ out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
@@ -183,6 +188,7 @@ void main() {
   c += cooler(sunColour(vWorld.y)) * lit * free * hot;
   c *= 1.0 + uShine;
   color = vec4(toDisplay(c) + (grit(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+${GONE}
 }
 `;
 
@@ -192,7 +198,7 @@ precision highp int;
 precision highp sampler2D;
 uniform vec3 cameraPosition;
 uniform vec3 uStone;
-uniform float uPearl;
+uniform float uKind;   // 0 clear, 1 pearl, 2 opal
 uniform float uShine;
 in vec3 vWorld;
 in vec3 vNormal;
@@ -201,8 +207,32 @@ in float vOpen;
 out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
+vec3 chance(vec2 p) {
+  vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+// What makes an opal: patches of fine sheets, each lying its own way. Light that meets one right comes back in one pure colour.
+vec3 fire(vec2 q, vec3 n, vec3 h) {
+  q += 0.20 * sin(q.yx * 2.9 + 1.3) + 0.09 * sin(q.yx * 7.3 + 0.6);
+  vec2 cell = floor(q), id = cell;
+  float a = 9.0, b = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 at = cell + vec2(x, y);
+    vec2 to = at + 0.1 + 0.8 * chance(at).xy - q;
+    float d = dot(to, to);
+    if (d < a) { b = a; a = d; id = at; } else b = min(b, d);
+  }
+  vec3 lie = chance(id + 17.0);
+  float meets = dot(normalize(n + 1.1 * (lie - 0.5)), h);
+  // Mostly blue and green, seldom orange and red.
+  float hue = 0.27 + 0.72 * lie.z * sqrt(lie.z) + 0.5 * (1.0 - meets) + 0.10 * (sqrt(b) - sqrt(a));
+  vec3 pure = 0.5 + 0.5 * cos(6.2832 * (hue + vec3(0.0, 0.33, 0.67)));
+  float along = dot(q, lie.xy - 0.5) * 54.0;
+  float sheets = 1.0 + 0.28 * sin(along) * (1.0 - smoothstep(0.7, 2.2, fwidth(along)));
+  return pure * pure * sheets * smoothstep(0.66, 0.98, meets) * smoothstep(0.0, 0.34, sqrt(b) - sqrt(a));
+}
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
@@ -215,36 +245,50 @@ void main() {
   float in_ = mix(0.42, 1.0, lit);
   float free = mix(0.45, 1.0, vOpen);
   vec3 r = reflect(-v, n);
+  // How much light gathers at the far side.
+  float gather = pow(clamp(dot(n, normalize(vec3(-uSun.xy * 1.15, 0.55))), 0.0, 1.0), 2.6);
+  // How much of the skin is mirror, how blurred that is, and how bright the window stands on it.
+  float skin = 0.03 + 0.95 * pow(1.0 - nv, 5.0), blur = s, window = mix(0.42, 0.75, lit), soft = max(s, 0.02);
+  // A flat stone would show the window all over and hide its colour. It is coated, as a lens is, and shows it in that colour.
+  vec3 coat = mix(uStone, vec3(1.0), smoothstep(0.05, 0.1, length(fwidth(n)) / max(length(fwidth(vLocal)), 1e-4)));
   vec3 c;
-  if (uPearl > 0.5) {
+  if (uKind > 1.5) {
+    // Milk that lets the light through, with fire at two depths.
+    vec3 h = normalize(v + uSun);
+    vec2 q = vLocal.xy - v.xy * 0.8 * nv;
+    c = uStone * (sky * (0.98 + 0.24 * n.y) + sun * in_ * (0.42 + 0.9 * gather));
+    vec3 glow = fire(q * 1.15, n, h) + 0.7 * fire(vLocal.yx * 2.1 - v.yx * 1.6 + 5.0, n, h);
+    c = c * (1.0 - 0.45 * min(1.0, glow.r + glow.g + glow.b)) * free + glow * (sky * 0.9 + sun * 1.3 * in_);
+  } else if (uKind > 0.5) {
     // Nacre: white all through, with a breath of pink and green on the skin.
     float wrap = clamp((dot(n, uSun) + 0.5) / 1.5, 0.0, 1.0);
     vec3 body = uStone * (sky * (1.02 + 0.30 * n.y) + sun * wrap * wrap * mix(0.55, 1.35, lit));
     vec3 nacre = 0.5 + 0.5 * cos(4.6 * nv + vec3(0.2, 2.1, 3.6));
     c = body * mix(vec3(1.0), 0.88 + 0.26 * nacre, 0.6) * free;
-    c = mix(c, mirror(vWorld, r, max(s, 0.24)), 0.14 + 0.45 * pow(1.0 - nv, 3.0));
-    c += (sun + sky) * 0.34 * glint(r, max(s, 0.06));
+    skin = 0.14 + 0.45 * pow(1.0 - nv, 3.0);
+    blur = max(s, 0.24);
+    window = 0.34;
+    soft = max(s, 0.06);
   } else {
-    // Thin stone is pale, thick stone deep. The light goes in at the top and gathers at the far side.
-    vec3 far = normalize(vec3(-uSun.xy * 1.15, 0.55));
+    // Thin stone is pale, thick stone deep.
     vec3 pale = pow(uStone, vec3(0.55));
     vec3 deep = uStone * mix(vec3(0.22), uStone, 0.55);
-    float gather = clamp(dot(n, far), 0.0, 1.0);
     // Bands, as in agate, lie deeper than the skin and shift against it.
     vec3 q = vLocal - v * (0.9 * nv);
     q += 0.55 * sin(q.yzx * 0.9 + 0.7);
     float layer = 0.5 + 0.5 * sin(q.y * 2.4 + q.x * 0.9 + 1.3 * sin(q.x * 0.7 + q.z));
     c = mix(pale * 0.62, deep, smoothstep(0.05, 0.85, nv)) * (sky * 1.1 + sun * 0.7 * in_);
-    c += pale * (sky * 0.45 + sun * 1.35 * in_) * pow(gather, 2.6);
+    c += pale * (sky * 0.45 + sun * 1.35 * in_) * gather;
     c *= mix(0.80, 1.16, layer) * free;
-    c = mix(c, mirror(vWorld, r, s), 0.03 + 0.95 * pow(1.0 - nv, 5.0));
-    c += (sun + sky) * glint(r, max(s, 0.02)) * mix(0.42, 0.75, lit);
   }
+  c = mix(c, mirror(vWorld, r, blur), skin);
+  c += (sun + sky) * glint(r, soft) * window * coat;
   float d = 1.0 - dot(r, uSun);
   float k = 0.0016 + s * s * 1.6;
   c += sun * lit * min(9.0, 0.012 / k) * exp(-d / k);
   c *= 1.0 + uShine;
   color = vec4(toDisplay(c) + (grit(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+${GONE}
 }
 `;
 
@@ -267,7 +311,7 @@ out vec4 color;
 ${LIGHT_GLSL}
 float line(float x, float at, float wide) { x = (x - at) / wide; return exp(-x * x); }
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
+${GONE}
   vec2 h = (vLocal.xy - uInside.xy) / uInside.zw;
   float side = 1.0 - min(abs(h.x), 1.0), foot = 1.0 + h.y;
   // How far below the surface, in depths of the hollow. It climbs a little where it meets the glass.
@@ -313,7 +357,6 @@ out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
@@ -325,6 +368,7 @@ void main() {
   // Thick at the rim, it takes a little of what is behind.
   float veil = clamp(0.05 + 0.5 * pow(1.0 - nv, 2.2), 0.0, 1.0);
   color = vec4(toDisplay(c) + skyColour(vWorld.y) * 0.35 * veil, veil);
+${GONE}
 }
 `;
 
@@ -336,7 +380,7 @@ uniform float uHeld;
 out vec4 color;
 ${GRIT_GLSL}
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
+${GONE}
   color = vec4(1.0);
 }
 `;
@@ -356,7 +400,7 @@ in float vFace;
 out vec4 color;
 ${LIGHT_GLSL}
 void main() {
-  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
+${GONE}
   bool liquid = uLevel.w > 0.0;
   if (vFace < 0.02 || (liquid && vWorld.y - uLevel.y - (vWorld.x - uLevel.x) * uLevel.z > 0.0)) discard;
   float lit = sunOnWall(vWall) * shadowAt(vec3(vWall, uWallZ), vec3(0.0, 0.0, 1.0));
@@ -368,7 +412,7 @@ void main() {
   vec3 dye = pow(uStone, vec3(0.5));
   vec3 sun = sunColour(vWall.y), sky = skyColour(vWall.y);
   vec3 was = toDisplay(sky + sun * lit);
-  vec3 now = toDisplay(sky * mix(vec3(1.0), dye / max(dye.r, max(dye.g, dye.b)), 0.55 * edge) + sun * lit * mix(vec3(1.0), dye * focus, edge));
+  vec3 now = toDisplay(sky * mix(vec3(1.0), dye / max(1e-3, max(dye.r, max(dye.g, dye.b))), 0.55 * edge) + sun * lit * mix(vec3(1.0), dye * focus, edge));
   vec3 part = now / max(was, 1e-3);
   float k = min(1.0, min(part.r, min(part.g, part.b)));
   color = vec4(now - was * k, k);
@@ -387,8 +431,8 @@ in vec3 vHow;
 out vec4 color;
 ${LIGHT_GLSL}
 void main() {
-  if (vHow.x < 0.0) discard;
   float area = length(cross(dFdx(vFrom), dFdy(vFrom)));
+  if (vHow.x < 0.0) discard;
   // The edges of the blade are too sharp to be told at the corners of a triangle.
   float lit = uDim > 0.0 ? mix(vHow.z, blade(vFrom.xy + uSun.xy * (uWallZ - vFrom.z) / uSun.z), uDim) : vHow.z;
   color = vec4(vec3(min(area / uTexel, 9.0) * vHow.y * lit * (1.0 - uAway * (1.0 - uHeld))), 1.0);
@@ -430,9 +474,9 @@ export function silver(place: string, own: Uniforms = {}, glows = true) {
   };
 }
 
-/** A polished stone, or a pearl. */
-export function stone(place: string, colour: THREE.ColorRepresentation, pearl: boolean, own: Uniforms = {}) {
-  const uniforms = { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uPearl: { value: pearl ? 1 : 0 }, uShine: { value: 0 }, ...own };
+/** A polished stone (0), a pearl (1) or an opal (2). */
+export function stone(place: string, colour: THREE.ColorRepresentation, kind: 0 | 1 | 2, own: Uniforms = {}) {
+  const uniforms = { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uKind: { value: kind }, uShine: { value: 0 }, ...own };
   const base = { glslVersion: THREE.GLSL3, uniforms } as const;
   return {
     uniforms,
@@ -463,7 +507,7 @@ export function stain(place: string, colour: THREE.ColorRepresentation, own: Uni
   return {
     show: new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uLevel: { value: new THREE.Vector4() }, ...own },
+      uniforms: { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uLevel: { value: new THREE.Vector4(0, 0, 0, 0) }, ...own },
       vertexShader: vertex(place, 'stain'),
       fragmentShader: STAIN,
       side: THREE.DoubleSide,
