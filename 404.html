@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja" data-lang="ja" class="flat">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- GitHub Pages shows this page at any address that does not exist, however deep. -->
+    <base href="/" />
+    <title>404 – n3dypop</title>
+    <meta name="theme-color" content="#2a1424" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var lang = null;
+        try { lang = localStorage.getItem('lang'); } catch (e) {}
+        if (lang !== 'ja' && lang !== 'en') lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+        root.lang = root.dataset.lang = lang;
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="hero hero--empty">
+      <div class="hero__name"></div>
+      <h1 class="hero__lead">
+        <span lang="ja"><span class="phrase">ここには、</span><span class="phrase">何も掛かっていません。</span></span>
+        <span lang="en">Nothing hangs&nbsp;here.</span>
+      </h1>
+      <div class="hero__more">
+        <p>
+          <span lang="ja">このアドレスのページは見つかりませんでした。</span>
+          <span lang="en">There is no page at this address.</span>
+        </p>
+        <a class="stamp stamp--quiet" href="./"><span lang="ja">最初のページへ</span><span lang="en">To the front page</span></a>
+      </div>
+    </main>
+  </body>
+</html>

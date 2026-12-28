@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja" data-lang="ja" class="flat">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>n3dypop</title>
+    <meta name="description" content="毎日つける銀は、くもらない。毎日つかう道具も。Rustのデスクトップアプリとターミナルの道具など、13の作品を銀細工にして1本の鎖に吊るしました。音の鳴るミニゲームもあります。" />
+    <meta name="theme-color" content="#2a1424" />
+    <link rel="canonical" href="https://n3dypop.github.io/" />
+    <meta property="og:url" content="https://n3dypop.github.io/" />
+    <meta property="og:title" content="n3dypop" />
+    <meta property="og:description" content="Silver worn every day stays bright. So do tools in daily use. Thirteen works as silver charms on one chain, and a small game that rings." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://n3dypop.github.io/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The name n3dypop in silver letters on a chain, in front of a sunlit wall" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="preload" href="./src/fonts/line-seed-100.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./src/fonts/line-seed-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./silver/name.cast" as="fetch" crossorigin />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // Before the first paint, so the page never flashes the other language.
+      (function () {
+        var root = document.documentElement;
+        var lang = null;
+        try { lang = localStorage.getItem('lang'); } catch (e) {}
+        if (lang !== 'ja' && lang !== 'en') lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+        root.lang = root.dataset.lang = lang;
+        root.classList.remove('flat');
+        // If the scene cannot be loaded, the page keeps its photographs.
+        addEventListener('error', function (e) {
+          if ((e.target === window || e.target.nodeName === 'SCRIPT') && !root.classList.contains('gl')) root.classList.add('flat');
+        }, true);
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#works"><span lang="ja">作品へ進む</span><span lang="en">Skip to the works</span></a>
+
+    <header class="bar">
+      <nav class="plate" aria-label="n3dypop">
+        <a href="#works"><span lang="ja">作品</span><span lang="en">Works</span></a>
+        <a href="#play"><span lang="ja">あそぶ</span><span lang="en">Play</span></a>
+        <a class="wide" href="https://github.com/n3dypop">GitHub</a>
+        <button type="button" id="sound" aria-pressed="false">
+          <span lang="ja">音</span><span lang="en">Sound</span><i class="lamp" aria-hidden="true"></i>
+        </button>
+        <button type="button" id="lang"><span lang="ja">English</span><span lang="en">日本語</span></button>
+      </nav>
+    </header>
+
+    <div class="page">
+      <canvas id="scene" aria-hidden="true"></canvas>
+
+      <main>
+        <section class="hero" aria-labelledby="name">
+          <h1 id="name">n3dypop</h1>
+          <div class="hero__name"></div>
+          <p class="hero__lead">
+            <span lang="ja"><span class="phrase">毎日つける銀は、</span><span class="phrase">くもらない。</span><br /><span class="phrase">毎日つかう道具も。</span></span>
+            <span lang="en">Silver worn every day stays&nbsp;bright.<br />So do tools in&nbsp;daily&nbsp;use.</span>
+          </p>
+          <p class="hero__more">
+            <span lang="ja">Rustのデスクトップアプリとターミナルの道具、Raspberry Piの世話係、AIと一緒に働くための仕組み。ぜんぶで13、GitHubにあります。</span>
+            <span lang="en">Desktop apps and terminal tools in Rust, a caretaker for the Raspberry Pi, and ways of working with AI. Thirteen in all, on GitHub.</span>
+          </p>
+        </section>
+
+        <section class="works" id="works" tabindex="-1" aria-labelledby="works-title">
+          <div class="works__intro">
+            <h2 id="works-title"><span lang="ja">作品</span><span lang="en">Works</span></h2>
+            <div>
+              <p>
+                <span lang="ja">刻印は、いちばん多い言語とその割合です。銀の925と同じ千分率で、石の色もその言語で決めています。</span>
+                <span lang="en">Each hallmark gives the main language and its share in parts per thousand, as 925 does for silver. The stone goes by the language, too.</span>
+              </p>
+              <ul class="gems">
+                <li><i class="gem gem--rust" aria-hidden="true"></i>Rust</li>
+                <li><i class="gem gem--javascript" aria-hidden="true"></i>JavaScript</li>
+                <li><i class="gem gem--python" aria-hidden="true"></i>Python</li>
+                <li><i class="gem gem--cpp" aria-hidden="true"></i>C++</li>
+                <li><i class="gem gem--documents" aria-hidden="true"></i><span lang="ja">文書</span><span lang="en">Documents</span></li>
+              </ul>
+            </div>
+          </div>
+          <!-- works -->
+        </section>
+
+        <section class="play" id="play" tabindex="-1" aria-labelledby="play-title">
+          <div class="play__words">
+            <h2 id="play-title"><span lang="ja">あそぶ</span><span lang="en">Play</span></h2>
+            <p>
+              <span lang="ja">同じ玉が集まっているところに、さわってください。ひとつずつ鳴って、ネックレスにつながります。大きな集まりほど、長くなります。</span>
+              <span lang="en">Touch a gathering of the same beads. They ring one by one and are strung on the necklace. The bigger the gathering, the longer it grows.</span>
+            </p>
+          </div>
+          <div class="field" id="field" data-state="idle">
+            <div class="field__top">
+              <p class="score"><b id="score">0</b> cm</p>
+              <p class="rest" id="rest" hidden><span lang="ja">のこり</span><span lang="en">Left</span> <b id="left">60</b></p>
+              <button type="button" class="stamp stamp--quiet" id="stop" hidden><span lang="ja">おわる</span><span lang="en">Finish</span></button>
+            </div>
+            <div class="field__board" id="board" role="application" tabindex="0" aria-describedby="keys"
+              data-ja="玉の入った枠" data-en="A frame of beads"></div>
+            <div class="field__menu" id="menu">
+              <div class="done" id="done" hidden tabindex="-1">
+                <p class="done__score"><b id="done-score">0</b> cm</p>
+                <p class="done__note" id="done-note"></p>
+              </div>
+              <div class="field__buttons">
+                <button type="button" class="stamp" id="start"><span lang="ja">60秒でつなぐ</span><span lang="en">String for 60 seconds</span></button>
+                <button type="button" class="stamp stamp--quiet" id="calm"><span lang="ja">時間を気にせずつなぐ</span><span lang="en">String without a clock</span></button>
+                <button type="button" class="stamp stamp--quiet" id="again" hidden><span lang="ja">聴きなおす</span><span lang="en">Hear it again</span></button>
+                <button type="button" class="stamp stamp--quiet" id="save" hidden><span lang="ja">画像で保存</span><span lang="en">Save a picture</span></button>
+              </div>
+              <p class="field__keys" id="keys">
+                <span lang="ja">音が出ます。<span class="by-keys">キーボードでは、矢印キーで選んでEnterでつなぎます。</span></span>
+                <span lang="en">Plays sound. <span class="by-keys">With a keyboard, choose with the arrow keys and press Enter.</span></span>
+              </p>
+            </div>
+          </div>
+          <p class="sr" id="say" aria-live="polite"></p>
+        </section>
+
+        <section class="end" aria-labelledby="end-title">
+          <div class="end__moon" style="--x:3;--y:2"></div>
+          <div class="end__words">
+            <h2 id="end-title"><span lang="ja"><span class="phrase">また、</span><span class="phrase">あした。</span></span><span lang="en">See you tomorrow.</span></h2>
+            <p id="end-text">
+              <span lang="ja">鎖は、上からここまで1本でした。三日月は、GitHubのアイコンの子がつけているものです。</span>
+              <span lang="en">It was one chain all the way down. The crescent is the one from the GitHub icon.</span>
+            </p>
+            <p><a class="stamp stamp--light" href="https://github.com/n3dypop"><span lang="ja">GitHubのn3dypopへ</span><span lang="en">n3dypop on GitHub</span></a></p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <p>
+          <span lang="ja">クッキーも解析も使っていません。言語、音、ゲームの記録だけが、このブラウザーに残ります。</span>
+          <span lang="en">No cookies, no analytics. Only the language, the sound setting and your game record stay in this browser.</span>
+        </p>
+        <p>
+          <span lang="ja">製品名は各社の商標です。作品はどれも、各社とは関係のない非公式のものです。</span>
+          <span lang="en">Product names belong to their owners. None of the works is affiliated with them.</span>
+        </p>
+        <p>
+          <span lang="ja"><a href="https://github.com/n3dypop/n3dypop.github.io">このサイトのソース</a>も、GitHubで読めます。</span>
+          <span lang="en"><a href="https://github.com/n3dypop/n3dypop.github.io">The source of this page</a> is on GitHub, too.</span>
+        </p>
+      </footer>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
