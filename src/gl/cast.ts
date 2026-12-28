@@ -116,17 +116,16 @@ export class Figure {
   readonly hang: readonly [number, number];
   readonly lo: readonly [number, number, number];
   readonly hi: readonly [number, number, number];
-  readonly silver = silver(CAST_PLACE);
+  private readonly own = { uHeld: { value: 0 } };
+  readonly silver = silver(CAST_PLACE, this.own);
   readonly stone;
   liquid?: ReturnType<typeof liquid>;
-  /** How it hangs: the size it is drawn at. */
-  scale = 1;
 
   constructor(cast: Cast, gem: Gem) {
     this.hang = cast.hang;
     this.lo = cast.lo;
     this.hi = cast.hi;
-    this.stone = stone(CAST_PLACE, gem.colour, !!gem.pearl);
+    this.stone = stone(CAST_PLACE, gem.colour, !!gem.pearl, this.own);
     for (const p of cast.parts) {
       let path = '';
       let host = this.root;
@@ -151,9 +150,9 @@ export class Figure {
     let m: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material };
     if (p.kind === 'silver') m = this.silver;
     else if (p.kind === 'stone') m = this.stone;
-    else if (p.kind === 'glass') m = glass(CAST_PLACE);
+    else if (p.kind === 'glass') m = glass(CAST_PLACE, this.own);
     else {
-      this.liquid = liquid(CAST_PLACE, gem.colour);
+      this.liquid = liquid(CAST_PLACE, gem.colour, this.own);
       p.geometry.computeBoundingBox();
       const { min, max } = p.geometry.boundingBox!;
       this.liquid.uniforms.uInside.value.set((min.x + max.x) / 2, (min.y + max.y) / 2, (max.x - min.x) / 2, (max.y - min.y) / 2);
@@ -168,7 +167,8 @@ export class Figure {
     if (p.kind === 'glass') mesh.renderOrder = 20;
     if (p.kind === 'liquid' || (p.kind === 'stone' && !gem.pearl)) {
       // Its shadow is coloured light, which goes onto the wall once that is there.
-      const shade = new THREE.Mesh(p.geometry, stain(CAST_PLACE, gem.colour, p.kind === 'liquid' ? this.liquid!.uniforms.uLevel : undefined).show);
+      const own = p.kind === 'liquid' ? { ...this.own, uLevel: this.liquid!.uniforms.uLevel } : this.own;
+      const shade = new THREE.Mesh(p.geometry, stain(CAST_PLACE, gem.colour, own).show);
       shade.frustumCulled = false;
       shade.renderOrder = 11;
       mesh.add(shade);
@@ -181,6 +181,11 @@ export class Figure {
     this.silver.uniforms.uShine.value = v * 0.5;
     this.stone.uniforms.uShine.value = v;
     if (this.liquid) this.liquid.uniforms.uShine.value = v;
+  }
+
+  /** Held to the light: the dark leaves it alone. */
+  set held(v: boolean) {
+    this.own.uHeld.value = v ? 1 : 0;
   }
 
   set dull(v: number) {

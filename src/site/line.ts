@@ -9,9 +9,12 @@ import { GEMS, type GemName } from './gems';
 import { type Name } from './name';
 import { isSmall, type Box, type Scene } from './scene';
 
+type Size = 'small' | 'large' | 'moon';
+
 export interface Item {
   figure: string;
   gem: GemName;
+  size: Size;
   charm?: Figure;
   move?: Move;
   loading: boolean;
@@ -22,8 +25,9 @@ export interface Item {
   drop: number;
   /** Joint of the chain it hangs from. */
   at: number;
+  /** Pixels for a unit where it hangs, and as it is drawn now. */
   scale: number;
-  largest: number;
+  drawn: number;
   angle: number;
   speed: number;
   turn: number;
@@ -36,8 +40,22 @@ export interface Item {
   phase: number;
 }
 
+/** A charm that has left the chain. */
+export interface Hold {
+  it: Item;
+  /** How far it has come: 0 on the chain, 1 in the hand. */
+  k: number;
+  /** Where its top is then, and how large it is. */
+  x: number;
+  y: number;
+  scale: number;
+}
+
+/** Pixels for a unit, at most. */
+const LARGEST: Record<Size, number> = { small: 8.8, large: 21, moon: 17 };
+
 /** Hand-set sizes: some shapes read larger than they measure. */
-const SIZE: Record<string, number> = {
+const LOOKS: Record<string, number> = {
   casebmc: 0.95,
   'casebmc-server': 0.94,
   charart: 0.96,
@@ -46,8 +64,8 @@ const SIZE: Record<string, number> = {
   matea: 1.02,
 };
 
-/** How deep each one hangs, over and over. */
-const DROPS = [92, 142, 108, 128, 96, 118, 150, 100];
+/** How deep each of the small ones hangs, over and over. */
+const DROPS = [70, 104, 82, 98, 66, 88, 112, 76];
 
 const RING = { R: 8.6, wire: 1.75 };
 
@@ -67,6 +85,7 @@ export class Line {
   readonly rail = { left: [0, 0, 0] as P3, right: [0, 0, 0] as P3, sag: 0 };
   /** The two nails round the moon, and how deep there is room below them. */
   readonly neck = { left: [0, 0, 0] as P3, right: [0, 0, 0] as P3, low: 0 };
+  hold: Hold | null = null;
   onLoad?: (item: Item) => void;
 
   constructor(private readonly scene: Scene) {
@@ -79,13 +98,13 @@ export class Line {
     return [this.chain.mesh, this.studs.mesh, this.items[0]!.ring];
   }
 
-  add(figure: string, gem: GemName, largest = 12.4): Item {
+  add(figure: string, gem: GemName, size: Size): Item {
     const ring = silverMesh(this.ringShape);
     ring.visible = false;
     this.group.add(ring);
     const i = this.items.length;
     const item: Item = {
-      figure, gem, loading: false, ring, largest, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1,
+      figure, gem, size, loading: false, ring, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1, drawn: 1,
       angle: 0, speed: 0, turn: 0, turnSpeed: 0, wantTurn: 0, held: 0, shine: 0, phase: i * 1.7,
     };
     this.items.push(item);
@@ -151,10 +170,17 @@ export class Line {
       const y = -(row[0]!.box.top + 6);
       nail([side > 0 ? R : L, y, 0]);
       const order = [...row].sort((a, b) => side * (b.box.x - a.box.x));
+      // Beside a large one the chain runs level, above its screen.
+      const beside = (it: Item, way: number) => {
+        const x = it.box.x + (way > 0 ? it.box.width + 14 : -14);
+        if (it.size === 'large' && x > L + 60 && x < R - 60) nail([x, y, 0]);
+      };
       order.forEach((it, k) => {
-        it.drop = DROPS[count++ % DROPS.length]! * (small ? 0.62 : 1);
+        it.drop = (it.size === 'large' ? 122 : DROPS[count++ % DROPS.length]!) * (small ? 0.62 : 1);
         this.fit(it);
+        beside(it, side);
         this.hang(it, go, points);
+        beside(it, -side);
         const next = order[k + 1];
         nail([next ? (it.box.x + it.box.width / 2 + next.box.x + next.box.width / 2) / 2 : side > 0 ? L : R, y, 0]);
       });
@@ -212,12 +238,11 @@ export class Line {
     const { lo, hi } = it.charm;
     const small = isSmall(this.scene);
     const w = Math.max(-lo[0], hi[0]) * 2;
-    it.scale = Math.min((it.box.width * 0.86) / w, (it.box.height - it.drop - (small ? 34 : 44)) / -lo[1], small ? it.largest * 0.76 : it.largest) * (SIZE[it.figure] ?? 1);
-    it.charm.scale = it.scale;
-    it.charm.root.scale.setScalar(it.scale);
+    const largest = LARGEST[it.size] * (small ? 0.76 : 1);
+    it.scale = Math.min((it.box.width * 0.86) / w, (it.box.height - it.drop - (small ? 34 : 44)) / -lo[1], largest) * (LOOKS[it.figure] ?? 1);
   }
 
-  private load(it: Item) {
+  load(it: Item) {
     if (it.loading) return;
     it.loading = true;
     void loadCast(it.figure).then((cast) => {
@@ -230,18 +255,25 @@ export class Line {
   }
 
   step(dt: number, time: number, top: number, bottom: number, scrolled: number) {
-    const { still } = this.scene;
+    const { still, stage } = this.scene;
     const [a, b] = this.range(top - 160, bottom + 160);
     this.chain.step(still ? 0 : dt, a, b);
     this.chain.window(a, b);
+    // With one charm in the hand, the others have gone into the dark.
+    const alone = light.uAway.value >= 1;
+    this.studs.mesh.visible = !alone;
+    if (alone) this.chain.mesh.visible = false;
+    let front = 130;
     const h = Math.min(dt, 1 / 30);
     for (const it of this.items) {
       const { box } = it;
       if (box.top < bottom + 900 && box.top + box.height > top - 500) this.load(it);
       const c = it.charm;
       if (!c) continue;
-      const seen = box.top - 60 < bottom && box.top + box.height + 120 > top;
-      c.root.visible = it.ring.visible = seen;
+      const hold = this.hold?.it === it ? this.hold : null;
+      const seen = !!hold || (!alone && box.top - 60 < bottom && box.top + box.height + 120 > top);
+      c.root.visible = seen;
+      it.ring.visible = seen && !alone;
       if (!seen) continue;
       if (!still) {
         // A pendulum on a ring, which also lets it turn.
@@ -262,11 +294,24 @@ export class Line {
       it.ring.scale.setScalar(s);
       it.ring.position.set(this.v.x + Math.sin(it.angle) * R, this.v.y - (R - wire), this.v.z);
       it.ring.rotation.set(0, 1.2 + it.turn * 0.3, it.angle);
-      c.root.position.set(this.v.x + Math.sin(it.angle) * 2 * R, this.v.y - 2 * (R - wire) - touch * it.scale, this.v.z);
-      c.root.rotation.set(0, it.turn, it.angle);
+      const at = c.root.position.set(this.v.x + Math.sin(it.angle) * 2 * R, this.v.y - 2 * (R - wire) - touch * it.scale, this.v.z);
+      it.drawn = it.scale;
+      let turned = 0;
+      if (hold) {
+        const { k, x, y, scale } = hold;
+        it.drawn += (scale - it.scale) * k;
+        at.lerp(this.w.set(x, y, light.uWallZ.value + 14 + (it.move?.deep ?? -c.lo[2]) * it.drawn), k);
+        // A little from the side, where silver shows more.
+        turned = 0.3 * k;
+      }
+      c.root.scale.setScalar(it.drawn);
+      c.root.rotation.set(0, it.turn + turned, it.angle);
       c.shine = it.shine;
+      front = Math.max(front, at.z + (it.move?.deep ?? c.hi[2]) * it.drawn);
       it.move?.step(still ? 0 : h, time, it);
     }
+    // In steps, so that shadows keep still.
+    stage.front = Math.ceil(front / 65) * 65;
   }
 
   /** Joints between two page heights. */
@@ -281,19 +326,21 @@ export class Line {
 
   /** The charm under a page position. */
   find(x: number, y: number): Item | null {
-    for (const it of this.items) {
+    for (const it of this.hold ? [this.hold.it] : this.items) {
       const c = it.charm;
       if (!c?.root.visible) continue;
       const p = c.root.position;
-      const s = it.scale;
+      const s = it.drawn;
       if (x > p.x + c.lo[0] * s - 8 && x < p.x + c.hi[0] * s + 8 && y < p.y + 10 && y > p.y + c.lo[1] * s - 8) return it;
     }
     return null;
   }
 
   brush(it: Item, x: number, vx: number) {
+    const { root, lo, hi } = it.charm!;
+    const off = (x - root.position.x) / (Math.max(-lo[0], hi[0]) * it.drawn);
     it.speed = THREE.MathUtils.clamp(it.speed + vx * 0.0009, -2.2, 2.2);
-    it.wantTurn = THREE.MathUtils.clamp(((x - it.box.x - it.box.width / 2) / it.box.width) * 1.7, -0.7, 0.7) || 0.01;
+    it.wantTurn = THREE.MathUtils.clamp(off * (this.hold ? 0.8 : 0.5), -0.8, 0.8) || 0.01;
   }
 
   leave(except: Item | null) {
@@ -303,12 +350,12 @@ export class Line {
   /** A finger taps it. */
   strike(it: Item, x: number) {
     const p = it.charm!.root.position;
-    const off = THREE.MathUtils.clamp((x - p.x) / (it.scale * 8), -1, 1);
+    const off = THREE.MathUtils.clamp((x - p.x) / (it.drawn * 8), -1, 1);
     it.speed = THREE.MathUtils.clamp(it.speed - off * 0.9 - 0.25 * Math.sign(off || 1), -2.4, 2.4);
     it.turnSpeed = THREE.MathUtils.clamp(it.turnSpeed + (off || 0.4) * 5, -8, 8);
     it.shine = 0.5;
     it.move?.strike?.();
-    this.chain.pluck(it.at, 0, -190, 0, 2);
+    if (!this.hold) this.chain.pluck(it.at, 0, -190, 0, 2);
   }
 
   /** The joint of the chain a stroke of the pointer crosses. */

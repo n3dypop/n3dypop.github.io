@@ -108,7 +108,7 @@ export const MOVES: Record<string, (f: Figure) => Move> = {
         fast *= Math.exp(-dt * 0.35);
         at = (at + dt * (0.95 + 1.1 * fast + 0.25 * it.held)) % 1;
         const beat = Math.exp(-((at - 0.12) ** 2) / 0.0028) + 0.5 * Math.exp(-((at - 0.32) ** 2) / 0.004);
-        f.root.scale.setScalar(it.scale * (1 + 0.045 * beat));
+        f.root.scale.setScalar(it.drawn * (1 + 0.045 * beat));
       },
       strike: () => (fast = 1),
     };
@@ -162,7 +162,7 @@ export const MOVES: Record<string, (f: Figure) => Move> = {
         at.set(box.x, box.y + box.w * 0.36, 0);
         f.root.updateMatrixWorld();
         f.root.localToWorld(at);
-        u.uLevel.value.set(at.x, at.y, tilt, box.w * it.scale);
+        u.uLevel.value.set(at.x, at.y, tilt, box.w * it.drawn);
       },
       strike: () => (v += 2.4),
     };

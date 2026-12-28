@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHT_GLSL, light } from './light';
+import { GRIT_GLSL, LIGHT_GLSL, light } from './light';
 import { SHARP, WHITE } from './room';
 
 /**
@@ -10,12 +10,21 @@ import { SHARP, WHITE } from './room';
 
 export const MIRROR_GLSL = /* glsl */ `
 uniform sampler2D uRoom;
+uniform float uHeld;   // 1 for a piece that is held to the light
 float band(float x, float a, float b, float s) { return smoothstep(a - s, a + s, x) - smoothstep(b - s, b + s, x); }
 
 // Silver keeps its colour in red light, as eyes see it.
 vec3 cooler(vec3 light) {
   float grey = dot(light, vec3(0.35, 0.5, 0.15));
   return mix(light, vec3(grey), 0.66 * smoothstep(0.2, 1.1, (light.r - light.b) / max(grey, 1e-4)));
+}
+
+// In the dark, only what hangs in the blade of sun has anything bright to show.
+float lamp(vec3 p) {
+  if (uDim <= 0.0 || uHeld > 0.5) return 1.0;
+  vec2 q = p.xy + uSun.xy * (uWallZ - p.z) / uSun.z - uBeam.xy;
+  q.y += q.x * uSlant;
+  return mix(1.0, 0.09 + 0.91 * uLamp * rise(uBeam.z + 30.0 - abs(q.x), 60.0) * rise(uBeam.w + 30.0 - abs(q.y), 80.0), uDim);
 }
 
 // The room, with its window on the left (side 1) or on the right (side -1).
@@ -28,7 +37,7 @@ vec3 room(vec3 r, float side, float lod, vec3 sun, vec3 sky) {
 
 // What the silver sees from p in the direction r. s: how blurred, 0 is a mirror.
 vec3 mirror(vec3 p, vec3 r, float s) {
-  vec3 sun = cooler(sunColour(p.y));
+  vec3 sun = cooler(sunColour(p.y)) * lamp(p);
   vec3 sky = cooler(skyColour(p.y));
   float gain = waking(sun + sky);
   // The window is on the sunny side; towards noon it moves over.
@@ -116,7 +125,7 @@ void main() {
         : /* glsl */ `
 // Instead of where it is, a point is drawn where its reflection meets the wall.
 out vec3 vFrom;
-out vec2 vHow;
+out vec3 vHow;
 void main() {
   vec3 world, normal, local;
   float open = 1.0;
@@ -126,7 +135,8 @@ void main() {
   vec2 hit = world.xy + r.xy * (uWallZ - world.z) / min(r.z, -0.1);
   vFrom = world;
   float face = dot(normal, uSun);
-  vHow = vec2(face, max(face, 0.0) * smoothstep(0.35, 0.9, open) * smoothstep(0.1, 0.28, -r.z) * sunAt(world) / uSun.z);
+  float lit = uDim < 1.0 ? daylight(world.xy + uSun.xy * (uWallZ - world.z) / uSun.z) : 0.0;
+  vHow = vec3(face, max(face, 0.0) * smoothstep(0.35, 0.9, open) * smoothstep(0.1, 0.28, -r.z) / uSun.z, lit);
   gl_Position = vec4((hit - uView.xy) / uView.zw * 2.0 - 1.0, 0.0, 1.0);
 }`
 }
@@ -147,6 +157,7 @@ out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
 void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
@@ -191,11 +202,12 @@ out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
 void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
   float s = clamp(0.012 + length(fwidth(n)) * 0.4, 0.0, 0.5);
-  vec3 sun = sunColour(vWorld.y), sky = skyColour(vWorld.y);
+  vec3 sun = sunColour(vWorld.y) * lamp(vWorld), sky = skyColour(vWorld.y);
   float gain = waking(sun + sky);
   sun *= gain;
   sky *= gain;
@@ -246,6 +258,7 @@ uniform vec3 uStone;
 uniform vec4 uLevel;   // a point of the surface, its slope, how high the liquid stands
 uniform vec4 uInside;  // centre and half size of the hollow
 uniform float uShine;
+uniform float uHeld;
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vLocal;
@@ -253,6 +266,7 @@ in float vOpen;
 out vec4 color;
 ${LIGHT_GLSL}
 void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec2 h = (vLocal.xy - uInside.xy) / uInside.zw;
   float side = 1.0 - min(abs(h.x), 1.0), foot = 1.0 + h.y;
   // How far below the surface, in depths of the hollow. It climbs a little where it meets the glass.
@@ -298,6 +312,7 @@ out vec4 color;
 ${LIGHT_GLSL}
 ${MIRROR_GLSL}
 void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorld);
   float nv = clamp(dot(n, v), 0.0, 1.0);
@@ -312,10 +327,17 @@ void main() {
 }
 `;
 
-const NOTHING = /* glsl */ `
+// A shadow. It thins out with what it belongs to.
+const SHADE = /* glsl */ `
 precision highp float;
+uniform float uAway;
+uniform float uHeld;
 out vec4 color;
-void main() { color = vec4(1.0); }
+${GRIT_GLSL}
+void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
+  color = vec4(1.0);
+}
 `;
 
 // What a stone or a liquid lets through lands in its own shadow, coloured.
@@ -325,6 +347,7 @@ precision highp int;
 precision highp sampler2D;
 uniform vec3 uStone;
 uniform vec4 uLevel;
+uniform float uHeld;
 in vec3 vWorld;
 in vec3 vLocal;
 in vec2 vWall;
@@ -332,6 +355,7 @@ in float vFace;
 out vec4 color;
 ${LIGHT_GLSL}
 void main() {
+  if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   bool liquid = uLevel.w > 0.0;
   if (vFace < 0.02 || (liquid && vWorld.y - uLevel.y - (vWorld.x - uLevel.x) * uLevel.z > 0.0)) discard;
   float lit = sunOnWall(vWall) * shadowAt(vec3(vWall, uWallZ), vec3(0.0, 0.0, 1.0));
@@ -353,14 +377,20 @@ void main() {
 // The light that lands here came from this much silver.
 const GLOW = /* glsl */ `
 precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform float uTexel;  // area of one texel on the wall
+uniform float uHeld;
 in vec3 vFrom;
-in vec2 vHow;
+in vec3 vHow;
 out vec4 color;
+${LIGHT_GLSL}
 void main() {
   if (vHow.x < 0.0) discard;
   float area = length(cross(dFdx(vFrom), dFdy(vFrom)));
-  color = vec4(vec3(min(area / uTexel, 9.0) * vHow.y), 1.0);
+  // The edges of the blade are too sharp to be told at the corners of a triangle.
+  float lit = uDim > 0.0 ? mix(vHow.z, blade(vFrom.xy + uSun.xy * (uWallZ - vFrom.z) / uSun.z), uDim) : vHow.z;
+  color = vec4(vec3(min(area / uTexel, 9.0) * vHow.y * lit * (1.0 - uAway * (1.0 - uHeld))), 1.0);
 }
 `;
 
@@ -376,12 +406,12 @@ type Uniforms = Record<string, THREE.IUniform>;
 
 /** The materials a silver shape needs: to be seen, to cast a shadow, to throw light back. */
 export function silver(place: string, own: Uniforms = {}, glows = true) {
-  const uniforms = { ...light, uDull: { value: 0 }, uShine: { value: 0 }, uTexel: glowTexel, ...own };
+  const uniforms = { ...light, uHeld: { value: 0 }, uDull: { value: 0 }, uShine: { value: 0 }, uTexel: glowTexel, ...own };
   const base = { glslVersion: THREE.GLSL3, uniforms } as const;
   return {
     uniforms: uniforms as typeof uniforms & SilverUniforms,
     show: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'show'), fragmentShader: SHOW }),
-    depth: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'depth'), fragmentShader: NOTHING, side: THREE.DoubleSide, colorWrite: false }),
+    depth: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'depth'), fragmentShader: SHADE, side: THREE.DoubleSide, colorWrite: false }),
     glow: glows
       ? new THREE.RawShaderMaterial({
           ...base,
@@ -401,23 +431,25 @@ export function silver(place: string, own: Uniforms = {}, glows = true) {
 
 /** A polished stone, or a pearl. */
 export function stone(place: string, colour: THREE.ColorRepresentation, pearl: boolean, own: Uniforms = {}) {
-  const uniforms = { ...light, uStone: { value: new THREE.Color(colour) }, uPearl: { value: pearl ? 1 : 0 }, uShine: { value: 0 }, ...own };
+  const uniforms = { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uPearl: { value: pearl ? 1 : 0 }, uShine: { value: 0 }, ...own };
   const base = { glslVersion: THREE.GLSL3, uniforms } as const;
   return {
     uniforms,
     show: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'show'), fragmentShader: STONE }),
-    depth: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'depth'), fragmentShader: NOTHING, side: THREE.DoubleSide, colorWrite: false }),
+    depth: new THREE.RawShaderMaterial({ ...base, vertexShader: vertex(place, 'depth'), fragmentShader: SHADE, side: THREE.DoubleSide, colorWrite: false }),
   };
 }
 
 /** The filling of a bottle, and the bottle. */
-export function liquid(place: string, colour: THREE.ColorRepresentation) {
+export function liquid(place: string, colour: THREE.ColorRepresentation, own: Uniforms = {}) {
   const uniforms = {
     ...light,
+    uHeld: { value: 0 },
     uStone: { value: new THREE.Color(colour) },
     uShine: { value: 0 },
     uLevel: { value: new THREE.Vector4() },
     uInside: { value: new THREE.Vector4(0, 0, 1, 1) },
+    ...own,
   };
   return {
     uniforms,
@@ -425,12 +457,12 @@ export function liquid(place: string, colour: THREE.ColorRepresentation) {
   };
 }
 
-/** The coloured light behind a stone, or behind a liquid that stands at `level`. */
-export function stain(place: string, colour: THREE.ColorRepresentation, level: THREE.IUniform = { value: new THREE.Vector4() }) {
+/** The coloured light behind a stone, or behind a liquid that stands at `uLevel`. */
+export function stain(place: string, colour: THREE.ColorRepresentation, own: Uniforms = {}) {
   return {
     show: new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { ...light, uStone: { value: new THREE.Color(colour) }, uLevel: level },
+      uniforms: { ...light, uHeld: { value: 0 }, uStone: { value: new THREE.Color(colour) }, uLevel: { value: new THREE.Vector4() }, ...own },
       vertexShader: vertex(place, 'stain'),
       fragmentShader: STAIN,
       side: THREE.DoubleSide,
@@ -443,11 +475,11 @@ export function stain(place: string, colour: THREE.ColorRepresentation, level: T
   };
 }
 
-export function glass(place: string) {
+export function glass(place: string, own: Uniforms = {}) {
   return {
     show: new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { ...light },
+      uniforms: { ...light, uHeld: { value: 0 }, ...own },
       vertexShader: vertex(place, 'show'),
       fragmentShader: GLASS,
       transparent: true,

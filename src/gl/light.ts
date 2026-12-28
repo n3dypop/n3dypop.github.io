@@ -15,6 +15,9 @@ const PANES = 3;
 /** Page pixels the leaves take before they repeat. */
 const LEAVES = 1240;
 
+/** What is left of the sky when the room is dark. */
+export const DARK: Rgb = [0.05, 0.024, 0.058];
+
 /** What every material agrees on: the sun, the sky, the window and the wall. */
 export const light = {
   uTime: { value: 0 },
@@ -42,7 +45,31 @@ export const light = {
   uShadowMatrix: { value: new THREE.Matrix4() },
   uShadowTexel: { value: 1 / 2048 },
   uShadowOn: { value: 1 },
+  /** How much of the view shares one hour, and the height that tells it. */
+  uEven: { value: 0 },
+  uMiddle: { value: 0 },
+  /** 1 is a dark room with one blade of sun left in it. */
+  uDim: { value: 0 },
+  /** Where that falls on the wall: centre and half size, and its slant. */
+  uBeam: { value: new THREE.Vector4(0, 1e6, 1, 1) },
+  uSlant: { value: 0.7 },
+  /** How much of it there is: it goes out before it comes in elsewhere. */
+  uLamp: { value: 1 },
+  /** 1 when everything that is not held has gone into the dark. */
+  uAway: { value: 0 },
+  /** What silver held to the light throws on the wall: centre and half size, how bright it is, how sharp, and where it comes from. */
+  uPicture: { value: null as unknown as THREE.Texture },
+  uFrame: { value: new THREE.Vector4(0, 1e6, 1, 1) },
+  uThrow: { value: 0 },
+  uFocus: { value: 0 },
+  uFrom: { value: new THREE.Vector2() },
+  /** Centre and half size of what is to be read there. In the dark the silver throws nothing on it. */
+  uWords: { value: new THREE.Vector4(0, 1e6, 1, 1) },
 };
+
+/** Even noise, a value for each pixel. */
+export const GRIT_GLSL = /* glsl */ `
+float grit(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 
 export const LIGHT_GLSL = /* glsl */ `
 uniform float uTime;
@@ -59,10 +86,18 @@ uniform highp sampler2DShadow uShadow;
 uniform mat4 uShadowMatrix;
 uniform float uShadowTexel;
 uniform float uShadowOn;
+uniform float uEven;
+uniform float uMiddle;
+uniform float uDim;
+uniform vec4 uBeam;
+uniform float uSlant;
+uniform float uLamp;
+uniform float uAway;
 #define LEAVES ${LEAVES}.0
 
-vec3 sunColour(float y) { return texture(uDay, vec2(-y / uPage, 0.25)).rgb * uClear; }
-vec3 skyColour(float y) { return texture(uDay, vec2(-y / uPage, 0.75)).rgb; }
+float hour(float y) { return -mix(y, uMiddle, uEven) / uPage; }
+vec3 sunColour(float y) { return mix(texture(uDay, vec2(hour(y), 0.25)).rgb * uClear, vec3(1.02, 0.86, 0.66), uDim); }
+vec3 skyColour(float y) { return mix(texture(uDay, vec2(hour(y), 0.75)).rgb, vec3(${DARK.join(', ')}), uDim); }
 
 float rise(float x, float s) { return smoothstep(-s, s, x); }
 // Eyes open in the evening: what shines keeps shining, though there is less light.
@@ -77,8 +112,8 @@ float pane(vec2 p, vec4 w, vec4 k) {
   return rise(a.x, k.w) * rise(a.y, k.w) * rise(c.x - k.w * 0.55, k.w * 0.9) * rise(c.y - k.w * 0.4, k.w * 0.9);
 }
 
-// How much sun reaches a point of the wall: through the window, past the leaves.
-float sunOnWall(vec2 p) {
+// Through the window, past the leaves.
+float daylight(vec2 p) {
   float m = pane(p, uPane[0], uBars[0]) + pane(p, uPane[1], uBars[1]) + pane(p, uPane[2], uBars[2]);
   if (m < 0.002 || uLeafy < 0.01) return min(m, 1.0);
   // Each bough swings a little on its own.
@@ -87,6 +122,21 @@ float sunOnWall(vec2 p) {
   float a = texture(uMasks, near / LEAVES).r;
   float b = texture(uMasks, far / LEAVES + vec2(0.31, 0.12)).g;
   return min(m, 1.0) * (1.0 - uLeafy * 0.94 * a) * (1.0 - uLeafy * 0.72 * b);
+}
+
+// All that comes in when the room is dark. A bar of the window crosses it.
+float blade(vec2 p) {
+  vec2 q = p - uBeam.xy;
+  q.y += q.x * uSlant;
+  return uLamp * rise(uBeam.z - abs(q.x), 16.0) * rise(uBeam.w - abs(q.y), 26.0) * rise(abs(q.y - uBeam.w * 0.16) - 5.0, 6.0);
+}
+
+// How much sun reaches a point of the wall.
+float sunOnWall(vec2 p) {
+  float lit = 0.0;
+  if (uDim < 1.0) lit += daylight(p) * (1.0 - uDim);
+  if (uDim > 0.0) lit += blade(p) * uDim;
+  return lit;
 }
 
 // The same for anything in front of the wall.
@@ -106,7 +156,7 @@ vec3 toDisplay(vec3 c) {
   c = mix(c, 0.86 + 0.14 * (1.0 - exp((0.86 - c) / 0.14)), step(0.86, c));
   return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
-float grit(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+${GRIT_GLSL}
 `;
 
 // ---------------------------------------------------------------- the day

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Figure, loadCast, type CastPart } from '../gl/cast';
-import { smooth } from '../gl/light';
+import { light, smooth } from '../gl/light';
 import type { P3 } from '../gl/chain';
 import type { Line } from './line';
 import { GEMS } from './gems';
@@ -110,7 +110,7 @@ export class Name {
   }
 
   step(dt: number, line: Line, wallZ: number, top: number, bottom: number) {
-    this.group.visible = this.box.top - 200 < bottom && this.box.top + this.box.height + 200 > top;
+    this.group.visible = light.uAway.value < 1 && this.box.top - 200 < bottom && this.box.top + this.box.height + 200 > top;
     if (!this.group.visible || !this.ready) return;
     if (!this.hung) {
       this.hung = true;

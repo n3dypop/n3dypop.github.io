@@ -30,6 +30,12 @@ precision highp sampler2D;
 uniform sampler2D uGlow;
 uniform float uGlowOn;
 uniform vec4 uView;
+uniform sampler2D uPicture;
+uniform vec4 uFrame;
+uniform float uThrow;
+uniform float uFocus;
+uniform vec2 uFrom;
+uniform vec4 uWords;
 in vec3 vWorld;
 out vec4 color;
 ${LIGHT_GLSL}
@@ -49,11 +55,52 @@ ${spread(taps, 2.2, (x, y) => `sum += texture(uShadow, c + vec3(turn * vec2(${x}
 
 float thrown() {
   if (uGlowOn < 0.5) return 0.0;
+  // Pale words need the dark.
+  vec2 a = uWords.zw - abs(vWorld.xy - uWords.xy);
+  float room = 1.0 - 0.94 * uDim * smoothstep(-56.0, -8.0, min(a.x, a.y));
   vec2 uv = (vWorld.xy - uView.xy) / uView.zw;
-  vec2 d = 1.0 / vec2(textureSize(uGlow, 0));
+  // In the dark one would see every triangle that threw it, so it is softer there.
+  float soft = 2.6 * uDim;
+  vec2 d = exp2(soft) / vec2(textureSize(uGlow, 0));
   float sum = 0.0;
-${spread(12, 2.6, (x, y) => `sum += texture(uGlow, uv + d * vec2(${x}, ${y})).r;`)}
-  return sum / 12.0;
+${spread(12, 2.6, (x, y) => `sum += textureLod(uGlow, uv + d * vec2(${x}, ${y}), soft).r;`)}
+  return room * sum / 12.0;
+}
+
+// A mirror polished over a relief throws the relief on the wall. Out of focus it is only a glow.
+// The second value tells how much of the wall it takes for itself.
+vec3 magic(vec2 p, out float w) {
+  w = 0.0;
+  if (uThrow < 0.004) return vec3(0.0);
+  float blur = 1.0 - uFocus;
+  vec2 q = (p - uFrame.xy) / uFrame.zw;
+  // It arrives at a slant.
+  q += vec2(q.y * 0.012, -q.x * 0.024);
+  q += blur * 0.05 * vec2(sin(p.y * 0.021 + uTime), cos(p.x * 0.017 + uTime * 1.3));
+  // The corners are cut, as on everything here.
+  vec2 a = uFrame.zw * (1.0 - abs(q));
+  float inside = min(min(a.x, a.y), (a.x + a.y) * 0.7071 - 13.0);
+  float edge = 2.0 + 60.0 * blur;
+  float body = smoothstep(-edge, edge, inside);
+  // The way it takes through the dusty air.
+  vec2 to = uFrame.xy - uFrom;
+  float along = dot(p - uFrom, to) / dot(to, to);
+  float across = abs(dot(p - uFrom, vec2(-to.y, to.x)) / length(to));
+  float wide = mix(34.0, min(uFrame.z, uFrame.w) * 0.96, clamp(along, 0.0, 1.0));
+  float shaft = 0.030 * uDim * smoothstep(0.02, 0.2, along) * (1.0 - smoothstep(0.35, 0.98, along)) * smoothstep(wide, wide * 0.55, across);
+  vec2 uv = q * 0.5 + 0.5;
+  vec2 texels = fwidth(uv) * vec2(textureSize(uPicture, 0));
+  if (body + shaft < 0.002) return vec3(0.0);
+  vec2 off = (q * 0.0010 + 0.0002) * (1.0 + 5.0 * blur);
+  float lod = max(0.0, log2(max(texels.x, texels.y)) - 0.4) + blur * 6.0;
+  vec3 pic = vec3(textureLod(uPicture, uv - off, lod).r, textureLod(uPicture, uv, lod).g, textureLod(uPicture, uv + off, lod).b);
+  pic = pow(pic, vec3(mix(1.0, 1.5, uDim)));
+  // Light gathers a little at the rim of what a mirror throws, and is never quite even.
+  float rim = 0.20 * uFocus * exp(-abs(inside - 3.0) / 5.0);
+  float uneven = 0.86 + 0.28 * texture(uMasks, p / 900.0 + 0.2).g;
+  vec3 light = (0.050 + rim + pic * 0.94) * body * uneven + shaft;
+  w = body * uThrow;
+  return light * mix(sunColour(p.y) * 1.25, vec3(1.0, 0.95, 0.86), uDim) * uThrow;
 }
 
 void main() {
@@ -63,7 +110,9 @@ void main() {
   // Plaster: the low sun finds every grain.
   float grain = texture(uMasks, vWorld.xy / 300.0).b - 0.5;
   float broad = texture(uMasks, vWorld.yx / 3100.0 + 0.4).b - 0.5;
-  vec3 c = sky * (1.0 + 0.05 * broad + 0.03 * grain) + sun * (lit * (1.0 + 0.16 * grain + 0.06 * broad) + thrown());
+  float taken;
+  vec3 picture = magic(vWorld.xy, taken) * (1.0 + 0.10 * grain);
+  vec3 c = sky * (1.0 + 0.05 * broad + 0.03 * grain) + sun * (lit * (1.0 + 0.16 * grain + 0.06 * broad) + thrown() * (1.0 - 0.8 * taken)) + picture;
   color = vec4(toDisplay(c) + (grit(gl_FragCoord.xy + 7.0) - 0.5) / 255.0, 1.0);
 }
 `;

@@ -594,7 +594,9 @@ export class Game {
     const near = this.field.top - 200 < bottom && this.field.top + this.field.height + 100 > top;
     const at = this.neckPlace;
     const last = !!at && -at.end - 60 < bottom && -at.low + 60 > top;
-    this.rack.mesh.visible = near && this.ready;
+    // Not while a work is in the hand and all the rest has gone into the dark.
+    const seen = this.ready && light.uAway.value < 1;
+    this.rack.mesh.visible = near && seen;
     const t = clock();
     this.song.tick(t);
     if (!near) {
@@ -607,8 +609,8 @@ export class Game {
     const { beads, wires } = this;
     beads.begin();
     wires.begin();
-    if (near && this.ready) this.draw(t, dt, time);
-    if (last && this.ready) {
+    if (near && seen) this.draw(t, dt, time);
+    if (last && seen) {
       if (!this.host.scene.still) {
         this.neck.kick(this.neck.long * 0.3 * Math.sin(time * 0.31), Math.sin(time * 0.9) * 0.8);
         this.neck.step(dt);

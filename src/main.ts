@@ -6,8 +6,8 @@ import { samples } from './gl/cast';
 import { light } from './gl/light';
 import { Stage } from './gl/stage';
 import { Wall } from './gl/wall';
+import { Dark } from './site/dark';
 import { Daylight } from './site/daylight';
-import type { GemName } from './site/gems';
 import { Line, type Item } from './site/line';
 import { Name } from './site/name';
 import { QUALITY, boxOf, type Scene } from './site/scene';
@@ -19,7 +19,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 function setLanguage(lang: 'ja' | 'en') {
   root.lang = root.dataset.lang = lang;
-  for (const el of document.querySelectorAll<HTMLElement>('[data-ja]')) el.setAttribute('aria-label', el.dataset[lang]!);
+  for (const el of document.querySelectorAll<HTMLElement>('[data-ja]')) el.setAttribute(el.matches('img') ? 'alt' : 'aria-label', el.dataset[lang]!);
   try {
     localStorage.setItem('lang', lang);
   } catch {
@@ -102,11 +102,8 @@ function start() {
   const line = new Line(scene);
   const name = new Name(scene);
   name.onHang = () => root.classList.add('named');
-  const works = [...document.querySelectorAll<HTMLElement>('.work')].map((el) => ({
-    item: line.add(el.dataset.figure!, el.dataset.gem as GemName),
-    stageEl: el.querySelector<HTMLElement>('.work__stage')!,
-  }));
-  const moon = line.add('crescent', 'documents', 17);
+  const dark = new Dark(scene, line, sound, () => (dirty = 2));
+  const moon = line.add('crescent', 'documents', 'moon');
   const game = new Game({
     scene,
     sound,
@@ -139,9 +136,9 @@ function start() {
     const emptied = stage.resize(width, canvasHeight);
 
     // Group the works into the rows they are laid out in.
+    dark.layout();
     const rows: Item[][] = [];
-    for (const { item, stageEl } of works) {
-      item.box = boxOf(stageEl);
+    for (const { item } of dark.works) {
       const last = rows.at(-1);
       if (last && Math.abs(last[0]!.box.top - item.box.top) < 60) last.push(item);
       else rows.push([item]);
@@ -152,8 +149,8 @@ function start() {
     day.layout({
       page: pageHeight,
       view: viewHeight,
-      works: boxOf($('works')),
-      rows: rows.map((r) => r[0]!.box),
+      families: [...document.querySelectorAll('.family')].map(boxOf),
+      rows: rows.map(([first]) => ({ box: first!.box, large: first!.size === 'large' })),
       play: boxOf(wordsEl),
       field,
       moon: moon.box,
@@ -170,7 +167,8 @@ function start() {
 
   const pointer = { x: 0, y: 0, cx: 0, cy: 0, on: false, moved: 0 };
   let hover: Item | null = null;
-  const free = (e: Event) => !(e.target as Element).closest?.('.work__words, .bar, .field, p, h2, a, button');
+  let pressed: Item | null = null;
+  const free = (e: Event) => !(e.target as Element).closest?.('.work__words, .hand__words, .bar, .field, p, h2, h3, a, button');
   const toPage = (cx: number, cy: number) => stage.unproject(cx, cy - canvasTop + scrollY, 0);
   const side = (clientX: number) => (clientX / innerWidth - 0.5) * 0.9;
 
@@ -187,10 +185,11 @@ function start() {
       Object.assign(pointer, { x: at.x, y: at.y, cx: e.clientX, cy: e.clientY, on: true, moved: now });
       if (!free(e)) {
         line.leave(null);
+        root.classList.remove('over');
         hover = null;
         return;
       }
-      if (Math.hypot(at.x - was.x, at.y - was.y) > 0.5 && !scene.still) {
+      if (Math.hypot(at.x - was.x, at.y - was.y) > 0.5 && !scene.still && !line.hold) {
         const letter = name.find(at.x, at.y);
         if (letter !== null) name.push(letter, THREE.MathUtils.clamp(Math.hypot(vx, vy) * 0.0006, 0, 0.8));
         const i = line.cross(was.x, was.y, at.x, at.y);
@@ -202,6 +201,7 @@ function start() {
       const it = line.find(at.x, at.y);
       if (it) line.brush(it, at.x, THREE.MathUtils.clamp(vx, -900, 900));
       if (it !== hover) line.leave(it);
+      root.classList.toggle('over', it?.size === 'small' && !line.hold);
       hover = it;
     },
     { passive: true },
@@ -215,8 +215,8 @@ function start() {
     if (!free(e)) return;
     const at = toPage(e.clientX, e.clientY);
     Object.assign(pointer, { x: at.x, y: at.y, cx: e.clientX, cy: e.clientY, on: true, moved: performance.now() });
-    const it = line.find(at.x, at.y);
-    const letter = it ? null : name.find(at.x, at.y);
+    const it = (pressed = line.find(at.x, at.y));
+    const letter = it || line.hold ? null : name.find(at.x, at.y);
     if (it) {
       line.strike(it, at.x);
       sound.play('chime', SCALE[9 + (line.items.indexOf(it) % 7)]!, 0, 0.3, side(e.clientX), 0.5);
@@ -224,6 +224,13 @@ function start() {
       name.push(letter, 6);
       sound.play('bell', SCALE[5 + letter]!, 0, 0.36, side(e.clientX), 0.5);
     }
+  });
+  // One of the small ones comes into the hand that takes it.
+  addEventListener('click', (e) => {
+    if (!pressed || line.hold || !free(e)) return;
+    const at = toPage(e.clientX, e.clientY);
+    const work = dark.works.find(({ item, large }) => item === pressed && !large);
+    if (work && line.find(at.x, at.y) === pressed) dark.show(work);
   });
 
   // -------------------------------------------------------------- frames
@@ -243,6 +250,7 @@ function start() {
   /** The page as it is without WebGL. */
   function flatten() {
     gone = true;
+    dark.end();
     pageEl.style.backgroundImage = root.style.backgroundColor = '';
     root.classList.remove('gl', 'named');
     root.classList.add('flat');
@@ -292,8 +300,9 @@ function start() {
     const a = canvasTop;
     const b = canvasTop + canvasHeight;
     day.step(dt, time, top + viewHeight / 2);
+    if (dark.step(dt, time, top, viewHeight)) dirty = 2;
     // Shows where the page is pulled past its end, and beside the notch of a phone.
-    const here = Math.round((top * 2) / viewHeight);
+    const here = Math.round((top * 2) / viewHeight) + light.uDim.value / 2;
     if (here !== part) {
       part = here;
       root.style.backgroundColor = day.shade(top + viewHeight / 2);
@@ -321,10 +330,11 @@ function start() {
       last = performance.now();
       begun = true;
       requestAnimationFrame(frame);
+      dark.follow();
       return game.prepare();
     })
     .catch(flatten);
-  if (import.meta.env.DEV) Object.assign(window, { stage, name, line, day, game, sound, light });
+  if (import.meta.env.DEV) Object.assign(window, { stage, name, line, day, dark, game, sound, light });
 }
 
 /** Ask less of a card that cannot keep up; without hope, do without the scene. */

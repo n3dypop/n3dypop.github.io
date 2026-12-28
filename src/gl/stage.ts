@@ -7,8 +7,6 @@ import { glowTexel } from './silver';
 type Prop = THREE.Mesh & { userData: { depth?: THREE.Material; glow?: THREE.Material; bright?: number } };
 
 const FOV = 26;
-/** How far things reach in front of the page, for the shadows. */
-const FRONT = 130;
 
 export interface StageOptions {
   shadowSize: number;
@@ -52,6 +50,8 @@ export class Stage {
   height = 1;
   top = 0;
   dpr = 1;
+  /** How far things reach in front of the page, for the shadows. */
+  front = 130;
 
   constructor(canvas: HTMLCanvasElement, private readonly opts: StageOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -74,7 +74,13 @@ export class Stage {
     this.ready = room.ready;
 
     if (opts.glow && canGather(this.renderer.getContext() as WebGL2RenderingContext)) {
-      this.glowTarget = new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat, type: THREE.HalfFloatType, depthBuffer: false });
+      this.glowTarget = new THREE.WebGLRenderTarget(4, 4, {
+        format: THREE.RedFormat,
+        type: THREE.HalfFloatType,
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+      });
       light.uGlow.value = this.glowTarget.texture;
     } else {
       const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -256,7 +262,7 @@ export class Stage {
     const mid = this.camera.position;
     const k = 0.5 - light.uWallZ.value / this.distance / 2;
     for (let i = 0; i < 8; i++) {
-      const p = this.corner.set(mid.x + (i & 1 ? k : -k) * this.width, mid.y + (i & 2 ? k : -k) * this.height, i & 4 ? FRONT : light.uWallZ.value);
+      const p = this.corner.set(mid.x + (i & 1 ? k : -k) * this.width, mid.y + (i & 2 ? k : -k) * this.height, i & 4 ? this.front : light.uWallZ.value);
       p.applyMatrix4(cam.matrixWorldInverse);
       [p.x, p.y, p.z].forEach((v, a) => {
         lo[a] = Math.min(lo[a]!, v);

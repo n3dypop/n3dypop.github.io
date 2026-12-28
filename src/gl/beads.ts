@@ -104,7 +104,7 @@ void main() {
   float d = length(from + ray * along);
   float px = length(dFdx(vWorld));
   float cover = clamp((r - d) / px + 0.5, 0.0, 1.0);
-  if (cover <= 0.0) discard;
+  if (cover <= 0.0 || uAway > grit(gl_FragCoord.xy)) discard;
   float h = sqrt(max(r * r - d * d, 0.0));
   vec3 p = from + ray * (along - h);
   vec3 n = normalize(p);
