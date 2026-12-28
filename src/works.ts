@@ -173,10 +173,10 @@ const WORKS: Work[] = [
     runsOn: { ja: 'DeepSeek Harness 0.2系', en: 'DeepSeek Harness 0.2' },
   },
   {
-    repo: 'agent-conbination-skills',
-    figure: 'agent-conbination',
+    repo: 'agent-combination-skills',
+    figure: 'agent-combination',
     gem: 'documents',
-    title: 'agent-conbination',
+    title: 'agent-combination',
     about: {
       ja: 'CodexやClaude Codeが同じプロジェクトで一緒に働くためのスキル。設計のすり合わせ、仕事の受け渡し、互いのレビューの進め方を決めておきます。',
       en: 'A skill for agents such as Codex and Claude Code that share a project: agreeing on a design, handing off work, reviewing each other.',

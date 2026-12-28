@@ -131,7 +131,7 @@ export const MOVES: Record<string, (f: Figure) => Move> = {
   },
 
   /** Two rings through each other: the lower one swings by itself. */
-  'agent-conbination'(f) {
+  'agent-combination'(f) {
     const low = part(f, 'low');
     const s = loose();
     return {
