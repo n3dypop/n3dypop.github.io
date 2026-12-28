@@ -28,6 +28,10 @@ export interface Item {
   /** Pixels for a unit where it hangs, and as it is drawn now. */
   scale: number;
   drawn: number;
+  /** Where its top is while nothing sways: on the chain, in the hand or on the way. */
+  home: THREE.Vector3;
+  /** Where across the page its top is seen. */
+  x: number;
   angle: number;
   speed: number;
   turn: number;
@@ -86,6 +90,8 @@ export class Line {
   /** The two nails round the moon, and how deep there is room below them. */
   readonly neck = { left: [0, 0, 0] as P3, right: [0, 0, 0] as P3, low: 0 };
   hold: Hold | null = null;
+  /** The charm a pointer is on, and where on it the pointer last found it, in its own units. */
+  private grip: { it: Item; pointer: number; x: number; y: number } | null = null;
   onLoad?: (item: Item) => void;
 
   constructor(private readonly scene: Scene) {
@@ -104,7 +110,7 @@ export class Line {
     this.group.add(ring);
     const i = this.items.length;
     const item: Item = {
-      figure, gem, size, loading: false, ring, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1, drawn: 1,
+      figure, gem, size, loading: false, ring, box: { x: 0, top: 0, width: 0, height: 0 }, drop: 0, at: 0, scale: 1, drawn: 1, home: new THREE.Vector3(), x: 0,
       angle: 0, speed: 0, turn: 0, turnSpeed: 0, wantTurn: 0, held: 0, shine: 0, phase: i * 1.7,
     };
     this.items.push(item);
@@ -263,6 +269,7 @@ export class Line {
     const alone = light.uAway.value >= 1;
     this.studs.mesh.visible = !alone;
     if (alone) this.chain.mesh.visible = false;
+    const eye = stage.camera.position;
     let front = 130;
     const h = Math.min(dt, 1 / 30);
     for (const it of this.items) {
@@ -294,21 +301,41 @@ export class Line {
       it.ring.scale.setScalar(s);
       it.ring.position.set(this.v.x + Math.sin(it.angle) * R, this.v.y - (R - wire), this.v.z);
       it.ring.rotation.set(0, 1.2 + it.turn * 0.3, it.angle);
-      const at = c.root.position.set(this.v.x + Math.sin(it.angle) * 2 * R, this.v.y - 2 * (R - wire) - touch * it.scale, this.v.z);
+      const below = 2 * (R - wire) + touch * it.scale;
+      const at = c.root.position.set(this.v.x + Math.sin(it.angle) * 2 * R, this.v.y - below, this.v.z);
+      const home = it.home.fromArray(this.chain.rest, it.at * 4);
+      home.y -= below;
       it.drawn = it.scale;
       let turned = 0;
       if (hold) {
         const { k, x, y, scale } = hold;
         it.drawn += (scale - it.scale) * k;
-        at.lerp(this.w.set(x, y, light.uWallZ.value + 14 + (it.move?.deep ?? -c.lo[2]) * it.drawn), k);
+        this.w.set(x, y, light.uWallZ.value + 14 + (it.move?.deep ?? -c.lo[2]) * it.drawn);
+        at.lerp(this.w, k);
+        home.lerp(this.w, k);
         // A little from the side, where silver shows more.
         turned = 0.3 * k;
       }
       c.root.scale.setScalar(it.drawn);
       c.root.rotation.set(0, it.turn + turned, it.angle);
       c.shine = it.shine;
-      front = Math.max(front, at.z + (it.move?.deep ?? c.hi[2]) * it.drawn);
       it.move?.step(still ? 0 : h, time, it);
+      // Whatever turns back stays clear of the wall. The charm comes towards the eye for that, and so keeps its place on the page.
+      const [back, fore] = c.reach();
+      const need = Math.max(0, light.uWallZ.value + 6 - back);
+      front = Math.max(front, fore + need);
+      if (need) {
+        const { x, y } = at;
+        const part = need / (eye.z - at.z);
+        at.lerp(eye, part);
+        const level = c.liquid?.uniforms.uLevel.value;
+        level?.set(level.x + at.x - x, level.y + at.y - y, level.z, level.w);
+        // What it hangs from comes along, or their shadows would part.
+        const hung = part * (1 - (hold?.k ?? 0));
+        it.ring.position.lerp(eye, hung);
+        this.chain.raise(it.at, eye, hung);
+      }
+      it.x = eye.x + ((at.x - eye.x) * eye.z) / (eye.z - at.z);
     }
     // In steps, so that shadows keep still.
     stage.front = Math.ceil(front / 65) * 65;
@@ -324,34 +351,78 @@ export class Line {
     return [Math.min(a, b), Math.max(a, b)];
   }
 
-  /** The charm under a page position. */
-  find(x: number, y: number): Item | null {
-    for (const it of this.hold ? [this.hold.it] : this.items) {
-      const c = it.charm;
-      if (!c?.root.visible) continue;
-      const p = c.root.position;
-      const s = it.drawn;
-      if (x > p.x + c.lo[0] * s - 8 && x < p.x + c.hi[0] * s + 8 && y < p.y + 10 && y > p.y + c.lo[1] * s - 8) return it;
-    }
-    return null;
+  /** The charms a pointer can get at. */
+  private get open(): Item[] {
+    return (this.hold ? [this.hold.it] : this.items).filter(({ charm }) => charm?.root.visible);
   }
 
-  brush(it: Item, x: number, vx: number) {
-    const { root, lo, hi } = it.charm!;
-    const off = (x - root.position.x) / (Math.max(-lo[0], hi[0]) * it.drawn);
+  /** The charm at a place on the page: the one that is seen there, or else the one that is seen nearest. */
+  private near(x: number, y: number) {
+    const eye = this.scene.stage.camera.position;
+    let best: { it: Item | null; off: number; front: number } = { it: null, off: Infinity, front: 0 };
+    for (const it of this.open) {
+      const { off, front } = it.charm!.near(x, y, eye, it.home);
+      if (off < best.off || (off === best.off && front > best.front)) best = { it, off, front };
+    }
+    return best;
+  }
+
+  /** Whether a place is less than 20 px from where the pointer last found its charm. The beat of a heart does not count, no more than a sway. */
+  private close(x: number, y: number): boolean {
+    const { grip } = this;
+    if (!grip || !this.open.includes(grip.it)) return false;
+    const { home, drawn } = grip.it;
+    return Math.hypot(x - home.x - grip.x * drawn, y - home.y - grip.y * drawn) < 20;
+  }
+
+  /**
+   * The charm a pointer is on, and the one that is found there anyway. It may turn or swing out from under the pointer,
+   * and keeps it all the same until the pointer itself moves away, or gets to where another one is seen.
+   */
+  on(pointer: number, x: number, y: number): { it: Item | null; found: Item | null } {
+    const { it: found, off } = this.near(x, y);
+    const { grip } = this;
+    const kept = off && grip?.pointer === pointer && this.close(x, y);
+    return { it: kept ? grip.it : found, found };
+  }
+
+  /** A pointer is at this place, and moves across at this speed. It turns the charm it is on, and lets go of all others. */
+  touch(pointer: number, x: number, y: number, vx = 0): Item | null {
+    const { it, found } = this.on(pointer, x, y);
+    this.leave(it);
+    if (!it) return null;
+    if (it === found) this.grip = { it, pointer, x: (x - it.home.x) / it.drawn, y: (y - it.home.y) / it.drawn };
+    this.brush(it, x, vx);
+    return it;
+  }
+
+  /** Whether a pointer that keeps still has kept its charm, too. That may have gone into the hand or out of it, or along with the page. */
+  keeps(x: number, y: number): boolean {
+    const { grip } = this;
+    if (!grip || this.close(x, y)) return true;
+    // Another one that has come there is not touched by that.
+    if (this.on(grip.pointer, x, y).it !== grip.it) return false;
+    this.touch(grip.pointer, x, y);
+    return true;
+  }
+
+  private brush(it: Item, x: number, vx: number) {
+    const { lo, hi } = it.charm!;
+    const off = (x - it.x) / (Math.max(-lo[0], hi[0]) * it.drawn);
     it.speed = THREE.MathUtils.clamp(it.speed + vx * 0.0009, -2.2, 2.2);
     it.wantTurn = THREE.MathUtils.clamp(off * (this.hold ? 0.8 : 0.5), -0.8, 0.8) || 0.01;
   }
 
-  leave(except: Item | null) {
+  /** The pointer is on none of them, or on this one only. */
+  leave(except: Item | null = null) {
+    if (!except) this.grip = null;
     for (const it of this.items) if (it !== except) it.wantTurn = 0;
   }
 
   /** A finger taps it. */
   strike(it: Item, x: number) {
     if (!it.charm) return;
-    const p = it.charm.root.position;
-    const off = THREE.MathUtils.clamp((x - p.x) / (it.drawn * 8), -1, 1);
+    const off = THREE.MathUtils.clamp((x - it.x) / (it.drawn * 8), -1, 1);
     it.speed = THREE.MathUtils.clamp(it.speed - off * 0.9 - 0.25 * Math.sign(off || 1), -2.4, 2.4);
     it.turnSpeed = THREE.MathUtils.clamp(it.turnSpeed + (off || 0.4) * 5, -8, 8);
     it.shine = 0.5;

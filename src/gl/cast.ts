@@ -108,6 +108,17 @@ export interface Gem {
   pearl?: boolean;
 }
 
+/** Room for where the eye sees the corners of one part. */
+let spots = new Float32Array(0);
+
+/** How far a line between two points passes from 0, 0. */
+function aside(ax: number, ay: number, bx: number, by: number) {
+  const x = bx - ax;
+  const y = by - ay;
+  const t = THREE.MathUtils.clamp(-(ax * x + ay * y) / (x * x + y * y || 1), 0, 1);
+  return Math.hypot(ax + x * t, ay + y * t);
+}
+
 /** A figure on the page: silver, its stone, and the parts that move. */
 export class Figure {
   readonly root = new THREE.Group();
@@ -116,6 +127,7 @@ export class Figure {
   readonly hang: readonly [number, number];
   readonly lo: readonly [number, number, number];
   readonly hi: readonly [number, number, number];
+  private readonly solid: THREE.Mesh[] = [];
   private readonly own = { uHeld: { value: 0 } };
   readonly silver = silver(CAST_PLACE, this.own);
   readonly stone;
@@ -146,14 +158,93 @@ export class Figure {
     }
   }
 
+  /** The furthest behind the page and the furthest before it that any of it reaches, turned as it is now. */
+  reach(): [number, number] {
+    this.root.updateMatrixWorld();
+    let back = Infinity;
+    let front = -Infinity;
+    for (const { geometry, matrixWorld } of this.solid) {
+      const p = geometry.getAttribute('position').array;
+      const e = matrixWorld.elements;
+      const [x, y, z, at] = [e[2]!, e[6]!, e[10]!, e[14]!];
+      for (let i = 0; i < p.length; i += 3) {
+        const far = x * p[i]! + y * p[i + 1]! + z * p[i + 2]! + at;
+        if (far < back) back = far;
+        if (far > front) front = far;
+      }
+    }
+    return [back, front];
+  }
+
+  /**
+   * How many pixels a place on the page is from it, as the eye sees it now, and how near to the eye it is there.
+   * From 8 px on it is too far, except in the box it fills while it hangs still at its home and faces the eye:
+   * it would turn away from the pointer that touches its side.
+   */
+  near(x: number, y: number, eye: THREE.Vector3, home: THREE.Vector3): { off: number; front: number } {
+    let off = 0;
+    let front = 0;
+    const v = new THREE.Vector3();
+    /** Turns `v` into where the eye sees it, from that place, and how much larger there than on the page. */
+    const see = (place: THREE.Matrix4) => {
+      v.applyMatrix4(place);
+      const k = eye.z / (eye.z - v.z);
+      return v.set(eye.x + (v.x - eye.x) * k - x, eye.y + (v.y - eye.y) * k - y, k);
+    };
+    /** Whether a box is not near enough for anything in it to count. */
+    const beyond = ({ min, max }: THREE.Box3, place: THREE.Matrix4) => {
+      const seen = new THREE.Box3();
+      for (let i = 0; i < 8; i++) {
+        v.set(i & 1 ? min.x : max.x, i & 2 ? min.y : max.y, i & 4 ? min.z : max.z);
+        seen.expandByPoint(see(place));
+      }
+      return seen.min.x > off || seen.max.x < -off || seen.min.y > off || seen.max.y < -off;
+    };
+    const box = new THREE.Box3(new THREE.Vector3(...this.lo), new THREE.Vector3(...this.hi));
+    const still = !beyond(box, new THREE.Matrix4().compose(home, new THREE.Quaternion(), this.root.scale));
+    off = still ? Infinity : 8;
+    this.root.updateMatrixWorld();
+    for (const { geometry, matrixWorld } of this.solid) {
+      if (beyond(geometry.boundingBox!, matrixWorld)) continue;
+      const p = geometry.getAttribute('position');
+      if (spots.length < p.count * 3) spots = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        see(matrixWorld).toArray(spots, i * 3);
+      }
+      const corners = geometry.index!.array;
+      for (let i = 0; i < corners.length; i += 3) {
+        const a = corners[i]! * 3;
+        const b = corners[i + 1]! * 3;
+        const c = corners[i + 2]! * 3;
+        const ax = spots[a]!;
+        const ay = spots[a + 1]!;
+        const bx = spots[b]!;
+        const by = spots[b + 1]!;
+        const cx = spots[c]!;
+        const cy = spots[c + 1]!;
+        if (Math.min(ax, bx, cx) > off || Math.max(ax, bx, cx) < -off || Math.min(ay, by, cy) > off || Math.max(ay, by, cy) < -off) continue;
+        // What part of the triangle lies between the place and each of its sides.
+        const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const u = (bx * cy - by * cx) / area;
+        const w = (cx * ay - cy * ax) / area;
+        if (u >= 0 && w >= 0 && u + w <= 1) {
+          off = 0;
+          front = Math.max(front, u * spots[a + 2]! + w * spots[b + 2]! + (1 - u - w) * spots[c + 2]!);
+        } else if (off) off = Math.min(off, aside(ax, ay, bx, by), aside(bx, by, cx, cy), aside(cx, cy, ax, ay));
+      }
+    }
+    return { off: still || off < 8 ? off : Infinity, front };
+  }
+
   private mesh(p: CastPart, gem: Gem) {
+    p.geometry.computeBoundingBox();
     let m: { show: THREE.Material; depth?: THREE.Material; glow?: THREE.Material };
     if (p.kind === 'silver') m = this.silver;
     else if (p.kind === 'stone') m = this.stone;
     else if (p.kind === 'glass') m = glass(CAST_PLACE, this.own);
     else {
       this.liquid = liquid(CAST_PLACE, gem.colour, this.own);
-      p.geometry.computeBoundingBox();
       const { min, max } = p.geometry.boundingBox!;
       this.liquid.uniforms.uInside.value.set((min.x + max.x) / 2, (min.y + max.y) / 2, (max.x - min.x) / 2, (max.y - min.y) / 2);
       m = this.liquid;
@@ -174,6 +265,7 @@ export class Figure {
       mesh.add(shade);
       mesh.userData.depth = undefined;
     }
+    this.solid.push(mesh);
     return mesh;
   }
 

@@ -68,6 +68,7 @@ export class Chain {
   private pinned = new Uint8Array(0);
   private data = new Float32Array(256 * 4);
   private texture: THREE.DataTexture;
+  private readonly v = new THREE.Vector3();
   private readonly own;
 
   constructor(bends: number, sides: number) {
@@ -197,6 +198,18 @@ export class Chain {
       }
     }
     this.upload(from - 1, to + 1);
+  }
+
+  /** Until the next step, joint i is drawn nearer to the eye by a part of the way, and the others less and less so as far as the nail on either side. */
+  raise(i: number, eye: THREE.Vector3, part: number) {
+    for (const way of [-1, 1]) {
+      let n = 1;
+      while (this.pinned[i + way * n] === 0) n++;
+      for (let k = 0; k < n; k++) {
+        const j = i + way * k;
+        this.at(j, this.v).lerp(eye, part * (1 - k / n)).toArray(this.data, j * 4);
+      }
+    }
   }
 
   private upload(a: number, b: number) {

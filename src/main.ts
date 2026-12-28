@@ -155,7 +155,8 @@ function start() {
     scene.width = width;
     light.uWallZ.value = width <= 700 ? -17 : -27;
     pageHeight = pageEl.offsetHeight;
-    canvasHeight = Math.min(pageHeight, Math.round(viewHeight * 1.28));
+    // The lower the canvas, the closer the eye. The largest charms need some room to turn in front of it.
+    canvasHeight = Math.min(pageHeight, Math.round(Math.max(viewHeight, 250) * 1.28));
     canvas.style.height = `${canvasHeight}px`;
     const emptied = stage.resize(width, canvasHeight);
 
@@ -189,58 +190,85 @@ function start() {
 
   // -------------------------------------------------------------- pointer
 
-  const pointer = { x: 0, y: 0, cx: 0, cy: 0, on: false, moved: 0 };
-  let hover: Item | null = null;
-  let pressed: Item | null = null;
+  interface Pointer {
+    /** Where it is on the page and in the window, and since when. */
+    at: THREE.Vector3;
+    cx: number;
+    cy: number;
+    since: number;
+    /** What it has pressed, and where. */
+    press: { it: Item; at: THREE.Vector3 } | null;
+  }
+  const pointers = new Map<number, Pointer>();
+  /** The one that was on the scene last. That one turns the charms. */
+  let acting = 0;
+  /** What was let go of last, for the click that follows. Not every browser tells which pointer that is from. */
+  let taken: Item | null = null;
   /** Whether the pointer is on the scene, not on words over it. */
   const free = (e: Event) => !gone && !(e.target as Element).closest?.('.work__words, .hand__words, .bar, .field, p, h2, h3, a, button');
   const toPage = (cx: number, cy: number) => stage.unproject(cx, cy - canvasTop + scrollY, 0);
   const side = (clientX: number) => (clientX / innerWidth - 0.5) * 0.9;
+  /** Takes down where a pointer is now. Returns that, and what was known of it before. */
+  const meet = (e: PointerEvent): [Pointer, Pointer?] => {
+    const was = pointers.get(e.pointerId);
+    const p = { at: toPage(e.clientX, e.clientY), cx: e.clientX, cy: e.clientY, since: performance.now(), press: was?.press ?? null };
+    pointers.set(e.pointerId, p);
+    return [p, was];
+  };
+  /** A pointer is on the scene. Returns the charm it is on. */
+  const touch = (id: number, { x, y }: THREE.Vector3, vx = 0) => {
+    acting = id;
+    const it = line.touch(id, x, y, vx);
+    root.classList.toggle('over', it?.size === 'small' && !line.hold);
+    return it;
+  };
+  const leave = () => {
+    line.leave();
+    root.classList.remove('over');
+  };
 
   addEventListener(
     'pointermove',
     (e) => {
       dirty = 2;
-      const at = toPage(e.clientX, e.clientY);
-      const was = pointer.on ? { x: pointer.x, y: pointer.y } : { x: at.x, y: at.y };
-      const now = performance.now();
-      const dt = Math.max(4, now - pointer.moved);
-      const vx = ((at.x - was.x) / dt) * 1000;
-      const vy = ((at.y - was.y) / dt) * 1000;
-      Object.assign(pointer, { x: at.x, y: at.y, cx: e.clientX, cy: e.clientY, on: true, moved: now });
+      const [p, was = p] = meet(e);
       if (!free(e)) {
-        line.leave(null);
-        root.classList.remove('over');
-        hover = null;
+        if (e.pointerId === acting) leave();
         return;
       }
-      if (Math.hypot(at.x - was.x, at.y - was.y) > 0.5 && !scene.still && !line.hold) {
+      const { at } = p;
+      const from = was.at;
+      const dt = Math.max(4, p.since - was.since);
+      const vx = ((at.x - from.x) / dt) * 1000;
+      const vy = ((at.y - from.y) / dt) * 1000;
+      if (at.distanceTo(from) > 0.5 && !scene.still && !line.hold) {
         const letter = name.find(at.x, at.y);
         if (letter !== null) name.push(letter, THREE.MathUtils.clamp(Math.hypot(vx, vy) * 0.0006, 0, 0.8));
-        const i = line.cross(was.x, was.y, at.x, at.y);
+        const i = line.cross(from.x, from.y, at.x, at.y);
         if (i !== null) {
-          line.chain.pluck(i, 0, THREE.MathUtils.clamp((at.y - was.y) * 26, -620, 620), 90);
+          line.chain.pluck(i, 0, THREE.MathUtils.clamp((at.y - from.y) * 26, -620, 620), 90);
           sound.play('box', SCALE[6 + (i % 9)]!, 0, 0.16, side(e.clientX), 0.5);
         }
       }
-      const it = line.find(at.x, at.y);
-      if (it) line.brush(it, at.x, THREE.MathUtils.clamp(vx, -900, 900));
-      if (it !== hover) line.leave(it);
-      root.classList.toggle('over', it?.size === 'small' && !line.hold);
-      hover = it;
+      touch(e.pointerId, at, THREE.MathUtils.clamp(vx, -900, 900));
     },
     { passive: true },
   );
-  document.addEventListener('pointerleave', () => {
-    pointer.on = false;
-    line.leave(null);
-  });
+  const lose = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (e.pointerId === acting) leave();
+  };
+  // Firefox and Safari send this one to elements only, not to the document.
+  root.addEventListener('pointerleave', lose);
+  addEventListener('pointercancel', lose);
   addEventListener('pointerdown', (e) => {
     dirty = 2;
+    const [p] = meet(e);
+    p.press = null;
     if (!free(e)) return;
-    const at = toPage(e.clientX, e.clientY);
-    Object.assign(pointer, { x: at.x, y: at.y, cx: e.clientX, cy: e.clientY, on: true, moved: performance.now() });
-    const it = (pressed = line.find(at.x, at.y));
+    const { at } = p;
+    const it = touch(e.pointerId, at);
+    p.press = it && { it, at };
     const letter = it || line.hold ? null : name.find(at.x, at.y);
     if (it) {
       line.strike(it, at.x);
@@ -250,12 +278,17 @@ function start() {
       sound.play('bell', SCALE[5 + letter]!, 0, 0.36, side(e.clientX), 0.5);
     }
   });
+  addEventListener('pointerup', (e) => {
+    const press = pointers.get(e.pointerId)?.press;
+    const at = toPage(e.clientX, e.clientY);
+    // It may have swung out from under the finger by now.
+    taken = press && (at.distanceTo(press.at) < 20 || line.on(e.pointerId, at.x, at.y).it === press.it) ? press.it : null;
+  });
   // One of the small ones comes into the hand that takes it.
   addEventListener('click', (e) => {
-    if (!pressed || line.hold || !free(e)) return;
-    const at = toPage(e.clientX, e.clientY);
-    const work = dark.works.find(({ item, large }) => item === pressed && !large);
-    if (work && line.find(at.x, at.y) === pressed) dark.show(work);
+    const work = dark.works.find(({ item, large }) => item === taken && !large);
+    taken = null;
+    if (work && !line.hold && free(e)) dark.show(work);
   });
 
   // -------------------------------------------------------------- frames
@@ -333,6 +366,11 @@ function start() {
       root.style.backgroundColor = day.shade(top + viewHeight / 2);
     }
     line.step(dt, time, a, b, scrolled);
+    const p = pointers.get(acting);
+    if (p) {
+      const { x, y } = toPage(p.cx, p.cy);
+      if (!line.keeps(x, y)) leave();
+    }
     name.step(dt, line, light.uWallZ.value, a, b);
     game.step(dt, time, a, b);
     stage.render();

@@ -4,7 +4,7 @@ import type { Item } from './line';
 
 /** What a charm does besides swinging. */
 export interface Move {
-  /** Units it needs behind it while it moves, if more than its own depth. */
+  /** Units it hangs from the wall, if more than its own depth. */
   deep?: number;
   step(dt: number, time: number, it: Item): void;
   strike?(): void;
@@ -114,17 +114,18 @@ export const MOVES: Record<string, (f: Figure) => Move> = {
     };
   },
 
-  /** The aperture opens for whoever looks in. */
+  /** An iris that opens for a pointer, and winks when it is touched. */
   'media-studio'(f) {
     const blades = Array.from({ length: 8 }, (_, i) => part(f, `blade${i}`));
-    let open = 0.25;
+    /** How far the blades are turned. Below -0.35 and above 0.2 they would stick out of the ring. */
+    let open = -0.155;
     let flash = 0;
     return {
       step(dt, time, it) {
         flash = Math.max(0, flash - dt * 1.6);
-        const want = flash > 0.45 ? -0.1 : 0.22 + 0.1 * Math.sin(time * 0.5) + 0.6 * it.held;
+        const want = flash > 0.45 ? -0.35 : THREE.MathUtils.lerp(-0.136 + 0.062 * Math.sin(time * 0.5), 0.2, it.held);
         open += (want - open) * Math.min(1, dt * (flash > 0 ? 16 : 5));
-        for (const b of blades) b.rotation.z = -open * 0.62;
+        for (const b of blades) b.rotation.z = open;
       },
       strike: () => (flash = 1),
     };
