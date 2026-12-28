@@ -194,6 +194,10 @@ section:focus,
 .plate :focus-visible {
   outline-offset: -7px;
 }
+/* It makes room for whoever reads on, and comes back for whoever turns round. */
+.onward .bar:not(:has(:focus-visible)) {
+  transform: translateY(-100%);
+}
 .lamp {
   width: 9px;
   height: 9px;
@@ -234,6 +238,10 @@ h2 {
   font-weight: 100;
   font-size: clamp(44px, 6.2vw, 92px);
   line-height: 1.2;
+}
+/* Thin letters start where the small ones below them do. */
+:is(h2, h3, .hero__lead, .work--large h4) [style] {
+  margin-left: calc(2px - var(--room) * 1em);
 }
 
 /* ------------------------------------------------ first view */
@@ -295,6 +303,20 @@ html:not(.flat, .named) #name {
 }
 .works__intro p {
   max-width: 27em;
+}
+.works__touch {
+  margin-bottom: 0.7em;
+}
+.works__touch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.works__touch button:is(:hover, [aria-pressed='true']) {
+  text-decoration-thickness: 3px;
 }
 .gems {
   display: flex;
@@ -572,7 +594,7 @@ html[data-lang='en'] .work__facts div {
   color: var(--pale);
 }
 .bar {
-  transition: opacity 0.4s, visibility 0.4s;
+  transition: opacity 0.4s, visibility 0.4s, transform 0.4s;
 }
 .dark .bar:not(:focus-within) {
   opacity: 0;
@@ -786,20 +808,20 @@ html[data-lang='en'] .work__facts div {
   font-size: 15px;
   line-height: 60px;
   white-space: nowrap;
+  text-shadow: 0 0 14px #2a1424;
 }
 .score b,
 .rest b {
   display: inline-block;
-  font-weight: 100;
-  font-size: 54px;
-  vertical-align: -5px;
+  font-size: 44px;
+  vertical-align: -4px;
 }
 /* Room for what is to come, so that the button after them stays put. */
 .score {
-  min-width: 171px;
+  min-width: 154px;
 }
 .rest b {
-  min-width: 1.36em;
+  min-width: 1.4em;
   margin-left: 6px;
 }
 /* What a touch was worth, for a moment. */
@@ -948,9 +970,6 @@ html[data-lang='en'] .work__facts div {
   .plate button {
     padding: 0 12px;
   }
-  .plate .wide {
-    display: none;
-  }
   .field__top {
     gap: 8px;
   }
@@ -966,7 +985,7 @@ html[data-lang='en'] .work__facts div {
     font-size: 38px;
   }
   .score {
-    min-width: 126px;
+    min-width: 134px;
   }
 }
 
@@ -1099,8 +1118,8 @@ html[data-lang='en'] .work__facts div {
     margin-top: 16px;
   }
   .field__top {
-    inset: 58px 18px auto;
-    gap: clamp(8px, 3vw, 16px);
+    inset: 58px 18px auto 25px;
+    gap: clamp(8px, 2.6vw, 16px);
   }
   .score b,
   .rest b {
@@ -1155,20 +1174,42 @@ html[data-lang='en'] .work__facts div {
   }
 }
 
-@media (max-width: 370px) {
+@media (max-width: 440px) {
+  .plate {
+    padding: 0 6px;
+  }
   .plate a,
   .plate button {
-    padding: 0 9px;
+    gap: 7px;
+    padding: 0 8px;
   }
+}
+
+@media (max-width: 370px) {
   .work--small h4 {
     font-size: 16px;
   }
 }
 
+/* No room for it, or none for the score of the game beside it. */
+@media (max-width: 355px), (min-width: 701px) and (max-width: 810px) {
+  .plate [href^='https'] {
+    display: none;
+  }
+  .plate a,
+  .plate button {
+    padding: 0 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stamp,
-  .stamp::before {
+  .stamp::before,
+  .bar {
     transition: none;
+  }
+  .works__touch {
+    display: none;
   }
   .field__gain {
     animation: none;
@@ -1179,7 +1220,7 @@ html[data-lang='en'] .work__facts div {
 /* ------------------------------------------------ without WebGL or scripts */
 
 /* The page is still a page, with photographs of the silver. */
-.flat :is(#scene, .play, .plate [href='#play'], #sound, #end-text) {
+.flat :is(#scene, .play, .plate [href='#play'], .sounds, .works__touch, #end-text) {
   display: none;
 }
 .flat #name {

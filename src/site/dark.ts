@@ -88,8 +88,8 @@ export class Dark {
       if (!work.large) for (const near of ['pointerenter', 'focusin']) work.el.addEventListener(near, () => void this.fetch(work), { once: true });
     }
     this.dialog.addEventListener('close', () => {
-      // It comes late, and may be open again for another one by then.
-      if (!this.dialog.open) this.end();
+      // It comes late. By then another one may be in the hand, or a large one in the light.
+      if (!this.dialog.open && !this.wanted?.large) this.end();
     });
     this.dialog.addEventListener('scroll', wake, { passive: true });
     this.dialog.querySelector('.hand__back')!.addEventListener('click', () => this.dialog.close());
@@ -111,8 +111,9 @@ export class Dark {
     }
   }
 
-  /** Do as the address says. */
+  /** Do as the address says. Without the scene everything is on the page, where the address leads anyway. */
   follow() {
+    if (!root.classList.contains('gl')) return;
     const work = this.works.find(({ el }) => `#${el.id}` === location.hash) ?? null;
     if (work === this.wanted) return;
     this.end(true);

@@ -216,30 +216,46 @@ function blur(px: Float32Array, size: number, r: number) {
 /**
  * Twigs in front of the window, drawn once and tiled. They are far from the
  * wall, so their shadows are soft: one bough in red, one further off in green.
- * Blue is the grain of the plaster.
+ * Blue is the grain of the plaster. No canvas has a hand in it, for browsers
+ * that guard against being recognised hand nothing but noise to a page that reads one.
  */
 export function makeMasks(): THREE.Texture {
   const size = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
   const rand = mulberry(23);
+  const grey = new Float32Array(size * size);
+  const inside = (v: number) => ((v % size) + size) % size;
 
-  const leaf = (x: number, y: number, a: number, l: number, w: number) => {
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
-        if (Math.abs(x + ox - size / 2) > size / 2 + l || Math.abs(y + oy - size / 2) > size / 2 + l) continue;
-        g.save();
-        g.translate(x + ox, y + oy);
-        g.rotate(a);
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.bezierCurveTo(l * 0.25, -w, l * 0.7, -w * 0.9, l, 0);
-        g.bezierCurveTo(l * 0.7, w * 0.9, l * 0.25, w, 0, 0);
-        g.fill();
-        g.restore();
+  /** Fill an outline without hollows. Where it leaves the tile, it comes in again on the other side. */
+  const fill = (outline: [x: number, y: number][]) => {
+    const ys = outline.map(([, y]) => y);
+    for (let y = Math.floor(Math.min(...ys)) + 0.125; y < Math.max(...ys); y += 0.25) {
+      let a = Infinity;
+      let b = -Infinity;
+      outline.forEach(([x0, y0], i) => {
+        const [x1, y1] = outline[(i + 1) % outline.length]!;
+        if (y0 <= y === y1 <= y) return;
+        const x = x0 + ((x1 - x0) * (y - y0)) / (y1 - y0);
+        a = Math.min(a, x);
+        b = Math.max(b, x);
+      });
+      for (let x = Math.floor(a); x < b; x++) {
+        const i = inside(Math.floor(y)) * size + inside(x);
+        grey[i] = Math.min(255, grey[i]! + 63.75 * (Math.min(b, x + 1) - Math.max(a, x)));
       }
     }
+  };
+  const leaf = (x: number, y: number, a: number, l: number, w: number) => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    // Two bows between the stalk and the tip.
+    const bow = (t: number, side: number): [number, number] => {
+      const u = 1 - t;
+      const along = l * (0.75 * u * u * t + 2.1 * u * t * t + t ** 3);
+      const off = side * w * (3 * u * u * t + 2.7 * u * t * t);
+      return [x + along * c - off * s, y + along * s + off * c];
+    };
+    const parts = Array.from({ length: 12 }, (_, i) => i / 12);
+    fill([...parts.map((t) => bow(t, -1)), ...parts.map((t) => bow(1 - t, 1))]);
   };
   const bough = (x: number, y: number, a: number, n: number, big: number) => {
     for (let i = 0; i < n; i++) {
@@ -249,15 +265,9 @@ export function makeMasks(): THREE.Texture {
       const step = big * (0.32 + rand() * 0.22);
       const nx = x + Math.cos(a) * step;
       const ny = y + Math.sin(a) * step;
-      g.lineWidth = 3.2 * (1 - i / n) + 0.8;
-      for (const ox of [-size, 0, size]) {
-        for (const oy of [-size, 0, size]) {
-          g.beginPath();
-          g.moveTo(x + ox, y + oy);
-          g.lineTo(nx + ox, ny + oy);
-          g.stroke();
-        }
-      }
+      const half = 1.6 * (1 - i / n) + 0.4;
+      const [ox, oy] = [-Math.sin(a) * half, Math.cos(a) * half];
+      fill([[x + ox, y + oy], [nx + ox, ny + oy], [nx - ox, ny - oy], [x - ox, y - oy]]);
       [x, y] = [nx, ny];
       a += (rand() - 0.44) * 0.32;
     }
@@ -266,13 +276,8 @@ export function makeMasks(): THREE.Texture {
 
   const out = new Uint8Array(size * size * 4);
   const draw = (channel: number, soft: number, boughs: () => void) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, size, size);
-    g.fillStyle = g.strokeStyle = '#fff';
+    grey.fill(0);
     boughs();
-    const px = g.getImageData(0, 0, size, size).data;
-    const grey = new Float32Array(size * size);
-    for (let i = 0; i < grey.length; i++) grey[i] = px[i * 4]!;
     blur(grey, size, soft);
     for (let i = 0; i < grey.length; i++) out[i * 4 + channel] = grey[i]!;
   };

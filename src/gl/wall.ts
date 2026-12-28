@@ -87,12 +87,12 @@ vec3 magic(vec2 p, out float w) {
   float along = dot(p - uFrom, to) / dot(to, to);
   float across = abs(dot(p - uFrom, vec2(-to.y, to.x)) / length(to));
   float wide = mix(34.0, min(uFrame.z, uFrame.w) * 0.96, clamp(along, 0.0, 1.0));
-  float shaft = 0.030 * uDim * smoothstep(0.02, 0.2, along) * (1.0 - smoothstep(0.35, 0.98, along)) * smoothstep(wide, wide * 0.55, across);
+  float shaft = 0.030 * uDim * smoothstep(0.02, 0.2, along) * (1.0 - smoothstep(0.35, 0.98, along)) * (1.0 - smoothstep(wide * 0.55, wide, across));
   vec2 uv = q * 0.5 + 0.5;
   vec2 texels = fwidth(uv) * vec2(textureSize(uPicture, 0));
   if (body + shaft < 0.002) return vec3(0.0);
   vec2 off = (q * 0.0010 + 0.0002) * (1.0 + 5.0 * blur);
-  float lod = max(0.0, log2(max(texels.x, texels.y)) - 0.4) + blur * 6.0;
+  float lod = max(0.0, log2(max(1.0, max(texels.x, texels.y))) - 0.4) + blur * 6.0;
   vec3 pic = vec3(textureLod(uPicture, uv - off, lod).r, textureLod(uPicture, uv, lod).g, textureLod(uPicture, uv + off, lod).b);
   pic = pow(pic, vec3(mix(1.0, 1.5, uDim)));
   // Light gathers a little at the rim of what a mirror throws, and is never quite even.

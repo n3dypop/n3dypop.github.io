@@ -69,7 +69,7 @@ export class Stage {
     light.uShadow.value = depth;
     light.uShadowTexel.value = 1 / size;
     light.uMasks.value = makeMasks();
-    const room = makeRoom();
+    const room = makeRoom(this.renderer);
     light.uRoom.value = room.texture;
     this.ready = room.ready;
 

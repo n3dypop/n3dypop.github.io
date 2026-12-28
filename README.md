@@ -1,6 +1,6 @@
 # n3dypop
 
-The portfolio site of [n3dypop](https://github.com/n3dypop), at <https://n3dypop.github.io/>. One silver chain runs from the top of the page to the bottom. Thirteen works from GitHub hang from it as charms, and the sunlight on the wall behind them goes from morning to night as the page scrolls. At dusk there is a small game that strings beads on a necklace, one note each.
+The portfolio site of [n3dypop](https://github.com/n3dypop), at <https://n3dypop.github.io/>. One silver chain runs from the top of the page to the bottom. Thirteen works from GitHub hang from it as charms, in four families with an hour of the day each, and the sunlight on the wall behind them goes from morning to night as the page scrolls. Held to the light, the silver throws what a work puts on a screen onto the wall. At dusk there is a small game that strings beads on a necklace, one note each.
 
 ![The name n3dypop in silver letters on a chain, in front of a sunlit wall](public/og.jpg)
 
@@ -29,11 +29,11 @@ Every push to `main` is built and published on GitHub Pages ([workflow](.github/
 | --- | --- |
 | `index.html`, `404.html` | The words of the page, and the page for addresses that do not exist |
 | `src/works.ts` | The works, written into the page as HTML at build time |
-| `src/site/` | The name, the chain with its charms, the light of the day |
+| `src/site/` | The name, the chain with its charms, the light of the day, the dark room |
 | `src/game/` | The game: falling beads, the necklace, saving a picture |
 | `src/audio/` | Instruments, song and mixer |
 | `src/gl/` | Silver, stones, beads, chain, wall and shadows |
-| `src/assets/`, `public/og.jpg`, `public/apple-touch-icon.png` | Photographs of the page, for browsers without WebGL, for link previews and as an icon |
+| `src/assets/`, `public/og.jpg`, `public/apple-touch-icon.png` | The room the silver reflects, screens of the works, and photographs of the page for browsers without WebGL, for link previews and as an icon |
 | `src/fonts/` | Fonts cut down to the characters in use |
 | `public/silver/` | Generated charms: gzip-compressed meshes |
 

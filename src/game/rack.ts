@@ -24,12 +24,11 @@ export class Rack {
     const line = (points: P3[], thick: number) => {
       for (let i = 1; i < points.length; i++) wires.add(...points[i - 1]!, thick, ...points[i]!, thick);
     };
-    // A bead rests on two wires, so it sinks a little between them.
+    // A bead rests on two wires. Seen from the front they pass beside it, not across it.
     const apart = r * 0.62;
-    const sink = r - Math.sqrt((r + wire) ** 2 - apart ** 2);
-    const L = left + sink;
-    const R = left + wide - sink;
-    const B = floor + sink;
+    const L = left;
+    const R = left + wide;
+    const B = floor;
     const T = floor + tall;
     const round = r * 0.8;
     const lip = r * 0.5;

@@ -349,7 +349,8 @@ export class Line {
 
   /** A finger taps it. */
   strike(it: Item, x: number) {
-    const p = it.charm!.root.position;
+    if (!it.charm) return;
+    const p = it.charm.root.position;
     const off = THREE.MathUtils.clamp((x - p.x) / (it.drawn * 8), -1, 1);
     it.speed = THREE.MathUtils.clamp(it.speed - off * 0.9 - 0.25 * Math.sign(off || 1), -2.4, 2.4);
     it.turnSpeed = THREE.MathUtils.clamp(it.turnSpeed + (off || 0.4) * 5, -8, 8);

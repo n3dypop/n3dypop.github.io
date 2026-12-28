@@ -88,7 +88,7 @@ const FAMILIES: Family[] = [
           ja: 'Claude Code、Codex、Geminiの利用枠があとどれだけあるかを、iPhoneのウィジェットで見られます。調べるために枠を使うことはありません。',
           en: 'Shows how much of your Claude Code, Codex and Gemini limits is left, in an iPhone widget. Checking never spends the quota.',
         },
-        made: [['Rust', 48.9], ['TypeScript', 27.3], ['Swift', 14.2], ['JavaScript', 9.2], ['Shell', 0.2], ['PowerShell', 0.2]],
+        made: [['Rust', 48.9], ['TypeScript', 27.4], ['Swift', 14.2], ['JavaScript', 9.2], ['Shell', 0.2], ['PowerShell', 0.1]],
         runsOn: { ja: 'iPhone、Windows、macOS', en: 'iPhone, Windows and macOS' },
         care: { ja: '非公式。サーバーは自分のCloudflareに置く', en: 'Unofficial. The server runs in your own Cloudflare account' },
         released: true,
@@ -327,6 +327,10 @@ const escape = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const both = (t: Text) => `<span lang="ja">${escape(t.ja)}</span><span lang="en">${escape(t.en)}</span>`;
 
+/** Room that thin letters leave to their left, in em. Large type is moved by it, to start where the words below start. */
+const ROOM: Record<string, number> = { タ: 0.11, r: 0.09, A: 0.03, T: 0.04, W: 0.03, D: 0.11, H: 0.11, M: 0.11, P: 0.11, R: 0.11 };
+const edge = (s: string) => ` style="--room:${ROOM[s[0]!] ?? 0.05}"`;
+
 /** Long names may break where a word begins. */
 const named = (w: Work) => escape(w.title).replace(/([a-z])([A-Z])/g, '$1<wbr>$2');
 
@@ -379,13 +383,13 @@ const HOLD = `
 const large = (w: Work, n: number) =>
   article(w, n, 'large', `${screen(w.screen!, HOLD)}
   <div class="work__words">
-    <h4>${named(w)}</h4>${story(w)}
+    <h4><span${edge(w.title)}>${named(w)}</span></h4>${story(w)}
   </div>`);
 
 const small = (w: Work, n: number) =>
   article(w, n, 'small', `
   <div class="work__words">
-    <h4>${gem(w)}<span>${named(w)}</span></h4>
+    <h4>${gem(w)}<span${edge(w.title)}>${named(w)}</span></h4>
     <p class="work__short">${both(w.short ?? w.about)}</p>
     <p class="work__take"><button type="button"><span lang="ja">手に取る</span><span lang="en">Take a look</span><span class="sr">: ${escape(w.title)}</span></button></p>
   </div>
@@ -398,7 +402,7 @@ export function renderWorks(): string {
   let n = 0;
   return FAMILIES.map(({ id, title, works: [first, ...rest] }) => `
 <section class="family" aria-labelledby="${id}">
-  <h3 id="${id}">${both(title)}</h3>
+  <h3 id="${id}"><span lang="ja"${edge(title.ja)}>${title.ja}</span><span lang="en"${edge(title.en)}>${title.en}</span></h3>
   <div class="row row--large">${large(first!, n++)}</div>
   <div class="row row--${rest.length}">${rest.map((w) => small(w, n++)).join('')}</div>
 </section>`).join('\n');

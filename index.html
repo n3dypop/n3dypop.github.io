@@ -45,8 +45,8 @@
       <nav class="plate" aria-label="n3dypop">
         <a href="#works"><span lang="ja">作品</span><span lang="en">Works</span></a>
         <a href="#play"><span lang="ja">あそぶ</span><span lang="en">Play</span></a>
-        <a class="wide" href="https://github.com/n3dypop">GitHub</a>
-        <button type="button" id="sound" aria-pressed="false">
+        <a href="https://github.com/n3dypop">GitHub</a>
+        <button type="button" class="sounds" id="sound" aria-pressed="false">
           <span lang="ja">音</span><span lang="en">Sound</span><i class="lamp" aria-hidden="true"></i>
         </button>
         <button type="button" id="lang"><span lang="ja">English</span><span lang="en">日本語</span></button>
@@ -61,8 +61,8 @@
           <h1 id="name">n3dypop</h1>
           <div class="hero__name"></div>
           <p class="hero__lead">
-            <span lang="ja"><span class="phrase">毎日つける銀は、</span><span class="phrase">くもらない。</span><br /><span class="phrase">毎日つかう道具も。</span></span>
-            <span lang="en">Silver worn every day stays&nbsp;bright.<br />So do tools in&nbsp;daily&nbsp;use.</span>
+            <span lang="ja"><span class="phrase" style="--room:0.05">毎日つける銀は、</span><span class="phrase" style="--room:0.2">くもらない。</span><br /><span class="phrase" style="--room:0.05">毎日つかう道具も。</span></span>
+            <span lang="en"><span style="--room:0.05">Silver worn every day stays&nbsp;bright.</span><br /><span style="--room:0.05">So do tools in&nbsp;daily&nbsp;use.</span></span>
           </p>
           <p class="hero__more">
             <span lang="ja">Rustのデスクトップアプリとターミナルの道具、Raspberry Piの世話係、AIと一緒に働くための仕組み。ぜんぶで13、GitHubにあります。</span>
@@ -72,8 +72,12 @@
 
         <section class="works" id="works" tabindex="-1" aria-labelledby="works-title">
           <div class="works__intro">
-            <h2 id="works-title"><span lang="ja">作品</span><span lang="en">Works</span></h2>
+            <h2 id="works-title"><span lang="ja" style="--room:0.03">作品</span><span lang="en" style="--room:0.03">Works</span></h2>
             <div>
+              <p class="works__touch">
+                <span lang="ja"><span class="phrase">どれも、さわると揺れます。</span><span class="phrase"><button type="button" class="sounds" aria-pressed="false">音を入れる</button>と、鳴ります。</span></span>
+                <span lang="en">Touch any of them and it swings. <button type="button" class="sounds" aria-pressed="false">Turn the sound on</button> and it rings.</span>
+              </p>
               <p>
                 <span lang="ja">刻印は、いちばん多い言語とその割合です。銀の925と同じ千分率で、石の色もその言語で決めています。</span>
                 <span lang="en">Each hallmark gives the main language and its share in parts per thousand, as 925 does for silver. The stone goes by the language, too.</span>
@@ -92,7 +96,7 @@
 
         <section class="play" id="play" tabindex="-1" aria-labelledby="play-title">
           <div class="play__words">
-            <h2 id="play-title"><span lang="ja">あそぶ</span><span lang="en">Play</span></h2>
+            <h2 id="play-title"><span lang="ja" style="--room:0.11">あそぶ</span><span lang="en" style="--room:0.11">Play</span></h2>
             <p>
               <span lang="ja">同じ玉が集まっているところに、さわってください。ひとつずつ鳴って、ネックレスにつながります。大きな集まりほど、長くなります。</span>
               <span lang="en">Touch a gathering of the same beads. They ring one by one and are strung on the necklace. The bigger the gathering, the longer it grows.</span>
@@ -129,7 +133,7 @@
         <section class="end" aria-labelledby="end-title">
           <div class="end__moon" style="--x:3;--y:2"></div>
           <div class="end__words">
-            <h2 id="end-title"><span lang="ja"><span class="phrase">また、</span><span class="phrase">あした。</span></span><span lang="en">See you tomorrow.</span></h2>
+            <h2 id="end-title"><span lang="ja"><span class="phrase" style="--room:0.15">また、</span><span class="phrase" style="--room:0.11">あした。</span></span><span lang="en" style="--room:0.05">See you tomorrow.</span></h2>
             <p id="end-text">
               <span lang="ja">鎖は、上からここまで1本でした。三日月は、GitHubのアイコンの子がつけているものです。</span>
               <span lang="en">It was one chain all the way down. The crescent is the one from the GitHub icon.</span>

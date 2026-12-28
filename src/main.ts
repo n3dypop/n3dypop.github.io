@@ -42,10 +42,13 @@ try {
   // Silent is the default anyway.
 }
 
+const switches = document.querySelectorAll('.sounds');
+const showSound = (on: boolean) => switches.forEach((el) => el.setAttribute('aria-pressed', String(on)));
+
 function setSound(on: boolean, chosen = true) {
   if (on) sound.enable();
   else sound.disable();
-  $('sound').setAttribute('aria-pressed', String(sound.on));
+  showSound(sound.on);
   if (!chosen) return;
   soundWish = on ? 'on' : 'off';
   try {
@@ -54,23 +57,44 @@ function setSound(on: boolean, chosen = true) {
     // It holds for this visit.
   }
 }
-$('sound').addEventListener('click', () => {
-  setSound(!sound.on);
-  if (sound.on) [63, 70, 75, 82].forEach((m, i) => sound.play('box', m, performance.now() / 1000 + 0.05 + i * 0.09, 0.3, i * 0.12 - 0.2, 0.5));
-});
+for (const el of switches) {
+  el.addEventListener('click', () => {
+    setSound(!sound.on);
+    if (sound.on) [63, 70, 75, 82].forEach((m, i) => sound.play('box', m, performance.now() / 1000 + 0.05 + i * 0.09, 0.3, i * 0.12 - 0.2, 0.5));
+  });
+}
 // A browser only lets a page sound after a touch, so a kept "on" waits for one.
 if (soundWish === 'on') {
-  $('sound').setAttribute('aria-pressed', 'true');
+  showSound(true);
   const wake = (e: Event) => {
     removeEventListener('pointerup', wake, true);
     removeEventListener('keydown', wake, true);
-    if (!(e.target as Element).closest?.('#sound')) setSound(true, false);
+    if (!(e.target as Element).closest?.('.sounds')) setSound(true, false);
   };
   addEventListener('pointerup', wake, true);
   addEventListener('keydown', wake, true);
 }
 addEventListener('pointerup', () => sound.wake(), true);
 document.addEventListener('visibilitychange', () => sound.hold(document.hidden));
+
+// ---------------------------------------------------------------- the plate
+
+let turned = scrollY;
+addEventListener(
+  'scroll',
+  () => {
+    // Phones pull a page past its ends.
+    const y = Math.max(0, Math.min(scrollY, root.scrollHeight - innerHeight));
+    const on = root.classList.contains('onward');
+    // Where it turned round last; a trembling finger is no turn.
+    if (on ? y > turned : y < turned) turned = y;
+    else if (Math.abs(y - turned) > 30) {
+      root.classList.toggle('onward', !on && y > innerHeight * 0.4);
+      turned = y;
+    }
+  },
+  { passive: true },
+);
 
 // ---------------------------------------------------------------- the scene
 
@@ -168,7 +192,8 @@ function start() {
   const pointer = { x: 0, y: 0, cx: 0, cy: 0, on: false, moved: 0 };
   let hover: Item | null = null;
   let pressed: Item | null = null;
-  const free = (e: Event) => !(e.target as Element).closest?.('.work__words, .hand__words, .bar, .field, p, h2, h3, a, button');
+  /** Whether the pointer is on the scene, not on words over it. */
+  const free = (e: Event) => !gone && !(e.target as Element).closest?.('.work__words, .hand__words, .bar, .field, p, h2, h3, a, button');
   const toPage = (cx: number, cy: number) => stage.unproject(cx, cy - canvasTop + scrollY, 0);
   const side = (clientX: number) => (clientX / innerWidth - 0.5) * 0.9;
 

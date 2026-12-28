@@ -50,11 +50,11 @@ vec3 mirror(vec3 p, vec3 r, float s) {
   float lit = sunOnWall(q) * shadowAt(vec3(q, uWallZ), vec3(0.0));
   // Where a pixel holds a lot of wall, what it shows is the mean.
   lit = mix(lit, 0.5, smoothstep(5.0, 40.0, length(fwidth(q))));
-  float close = smoothstep(260.0, 0.0, far);
+  float close = 1.0 - smoothstep(0.0, 260.0, far);
   float under = 0.5 - 0.5 * dot(normalize(r.xy + 1e-4), normalize(uSun.xy + 1e-4));
   vec3 wall = sky * mix(0.92, mix(0.62, 0.30, under), close) + sun * lit * mix(1.0, 0.80, close);
   // Its last line is drawn darker, or silver would be lost on a pale wall. Thin wire is nearly all rim.
-  wall *= 1.0 - mix(0.34, 0.68, smoothstep(0.04, 0.2, s)) * smoothstep(-0.35, -0.95, r.z);
+  wall *= 1.0 - mix(0.34, 0.68, smoothstep(0.04, 0.2, s)) * (1.0 - smoothstep(-0.95, -0.35, r.z));
   float turn = 0.05 + max(s, 0.7 * fwidth(r.z));
   return mix(wall, front * gain, smoothstep(-turn, turn, r.z));
 }
@@ -265,6 +265,7 @@ in vec3 vLocal;
 in float vOpen;
 out vec4 color;
 ${LIGHT_GLSL}
+float line(float x, float at, float wide) { x = (x - at) / wide; return exp(-x * x); }
 void main() {
   if (uHeld < 0.5 && uAway > grit(gl_FragCoord.xy)) discard;
   vec2 h = (vLocal.xy - uInside.xy) / uInside.zw;
@@ -289,11 +290,11 @@ void main() {
     vec2 pool = h + normalize(uSun.xy) * 0.72;
     c += mix(uStone, pale, 0.55) * sun * lit * (0.16 + 0.85 * exp(-dot(pool, pool) * 2.1));
     // Along the sides everything is bent away: a dark line, and a bright one beside it.
-    c *= 1.0 - 0.55 * exp(-pow((side - 0.045) / 0.022, 2.0));
-    c += pale * (sky + sun * lit) * 0.55 * exp(-pow((side - 0.105) / 0.022, 2.0));
+    c *= 1.0 - 0.55 * line(side, 0.045, 0.022);
+    c += pale * (sky + sun * lit) * 0.55 * line(side, 0.105, 0.022);
     // The surface seen from the side is a lens: dark, with light along its upper edge.
-    c *= 1.0 - 0.42 * exp(-pow((under - 0.115) / 0.045, 2.0));
-    c = mix(c, mix(pale, vec3(1.0), 0.45) * (sky + sun * mix(0.5, 1.0, lit)), 0.85 * smoothstep(0.055, 0.012, under));
+    c *= 1.0 - 0.42 * line(under, 0.115, 0.045);
+    c = mix(c, mix(pale, vec3(1.0), 0.45) * (sky + sun * mix(0.5, 1.0, lit)), 0.85 * (1.0 - smoothstep(0.012, 0.055, under)));
   } else c = mix(pale, vec3(1.0), 0.22) * (sky + sun * mix(0.3, 1.0, lit));
   color = vec4(toDisplay(c * (1.0 + uShine)), 1.0);
 }

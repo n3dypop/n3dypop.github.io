@@ -16,40 +16,60 @@ export const SHARP = 0.015;
 /** The panels hold square roots, so that the dark keeps its detail. White stands for this much. */
 export const WHITE = [2, 3.1, 1] as const;
 
-/** The half of the world in front of the wall, drawn into a disc. It is there when `ready`. */
-export function makeRoom(): { texture: THREE.DataTexture; ready: Promise<void> } {
-  const levels = Array.from({ length: STEPS }, (_, i) => {
-    const n = SIZE >> i;
-    return { data: new Uint8Array(n * n * 4), width: n, height: n };
+/**
+ * The half of the world in front of the wall, drawn into a disc. It is there when `ready`.
+ * The card sorts the panels itself: browsers that guard against being recognised hand
+ * nothing but noise to a page that reads a picture.
+ */
+export function makeRoom(renderer: THREE.WebGLRenderer): { texture: THREE.Texture; ready: Promise<void> } {
+  const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter });
+  const { texture } = target;
+  const rows = Array.from({ length: STEPS }, (_, i) => SIZE >> i);
+  texture.mipmaps = rows.map((n) => ({ width: n, height: n })) as unknown as THREE.Texture['mipmaps'];
+
+  const from = new THREE.Texture(new Image());
+  from.flipY = from.generateMipmaps = false;
+  from.minFilter = THREE.LinearFilter;
+  const place = new THREE.Vector2();
+  const sort = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: { uFrom: { value: from }, uPlace: { value: place } },
+    vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+precision highp float;
+precision highp int;
+uniform sampler2D uFrom;
+uniform vec2 uPlace; // top and size of the row
+out vec4 color;
+void main() {
+  // The picture has its top first, a texture its bottom.
+  ivec2 p = ivec2(gl_FragCoord.x, uPlace.x + uPlace.y - gl_FragCoord.y);
+  ivec2 next = ivec2(uPlace.y, 0.0);
+  color = vec4(texelFetch(uFrom, p, 0).r, texelFetch(uFrom, p + next, 0).r, texelFetch(uFrom, p + 2 * next, 0).r, 1.0);
+}`,
   });
-  const texture = new THREE.DataTexture(levels[0]!.data, SIZE, SIZE);
-  texture.mipmaps = levels as unknown as THREE.DataTexture['mipmaps'];
-  texture.generateMipmaps = false;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), sort);
+  const camera = new THREE.Camera();
+  const draw = () => {
+    let top = 0;
+    rows.forEach((n, i) => {
+      place.set(top, n);
+      target.viewport.set(0, 0, n, n);
+      renderer.setRenderTarget(target, 0, i);
+      renderer.render(sheet, camera);
+      top += n;
+    });
+    renderer.setRenderTarget(null);
+  };
 
   const read = async () => {
-    const img = new Image();
+    const img = from.image as HTMLImageElement;
     img.src = picture;
     await img.decode();
-    const c = document.createElement('canvas');
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(img, 0, 0);
-    let top = 0;
-    for (const { data, width: n } of levels) {
-      const from = g.getImageData(0, top, n * 3, n).data;
-      for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) {
-          // The picture has its top first, a texture its bottom.
-          const to = ((n - 1 - j) * n + i) * 4;
-          for (let k = 0; k < 3; k++) data[to + k] = from[(j * n * 3 + k * n + i) * 4]!;
-        }
-      }
-      top += n;
-    }
-    texture.needsUpdate = true;
+    from.needsUpdate = true;
+    draw();
+    // A card that was taken away comes back empty.
+    renderer.domElement.addEventListener('webglcontextrestored', draw);
   };
   return { texture, ready: read() };
 }

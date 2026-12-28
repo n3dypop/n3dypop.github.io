@@ -188,13 +188,13 @@ void main() {
   // The hole it is strung by, in a small silver collar.
   float hole = length(m.yz) * r;
   float wide = r * 0.13;
-  float collar = smoothstep(wide + r * 0.07 + px, wide + r * 0.07, hole) * step(7.0, r / px);
+  float collar = (1.0 - smoothstep(wide + r * 0.07, wide + r * 0.07 + px, hole)) * step(7.0, r / px);
   c *= 1.0 - collar;
   shine = mix(shine, 0.96, collar);
   bounce = normalize(mix(bounce, reflect(ray, normalize(n + spin(vTurn, vec3(0.0, m.yz)) * 1.6)), collar));
   c += mirror(world, bounce, mix(blur, 0.12, collar)) * shine;
   c += (sun + sky) * pane * glint(reflect(ray, normalize(mix(n, shape, 0.45))), 0.03) * (1.0 - collar);
-  c *= mix(1.0, 0.10, smoothstep(wide + px, wide, hole));
+  c *= mix(0.10, 1.0, smoothstep(wide, wide + px, hole));
   c *= clamp(1.0 - 0.95 * (crowd(n, vNear) + crowd(n, vNearer)), 0.16, 1.0);
 
   float dd = 1.0 - dot(bounce, uSun);
@@ -241,7 +241,7 @@ flat in float vKind;
 out vec4 color;
 void main() {
   float d = length(vAt);
-  float in_ = smoothstep(1.0 + vSoft, 1.0 - vSoft, d);
+  float in_ = 1.0 - smoothstep(1.0 - vSoft, 1.0 + vSoft, d);
   float lit = sunOnWall(vWorld.xy);
   if (in_ * lit < 0.004) discard;
   lit *= shadowAt(vWorld, vec3(0.0, 0.0, 1.0));
