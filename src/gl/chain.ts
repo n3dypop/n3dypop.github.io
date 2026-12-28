@@ -45,6 +45,11 @@ void place(out vec3 world, out vec3 normal, out vec3 local, out float free) {
 const STIFF = 9000;
 const HOLD = 26;
 const DAMP = 2.0;
+/**
+ * Seconds to a step, and always the same. Where steps change in length, as they do
+ * when pictures are late, a string this stiff gathers speed out of nothing.
+ */
+const STEP = 1 / 180;
 
 /**
  * The one chain the page hangs from. Its joints rest on a path given in page
@@ -57,6 +62,8 @@ export class Chain {
   count = 0;
   private offset = new Float32Array(0);
   private speed = new Float32Array(0);
+  /** Seconds that did not fill a step yet. */
+  private left = 0;
   /** 1 where it is held fast. */
   private pinned = new Uint8Array(0);
   private data = new Float32Array(256 * 4);
@@ -174,22 +181,19 @@ export class Chain {
     const from = Math.max(1, a - 16);
     const to = Math.min(this.count - 2, b + 16);
     const { offset, speed, pinned } = this;
-    const steps = 3;
-    const h = Math.min(dt, 1 / 30) / steps;
-    const stiff = h ? Math.min(STIFF, 0.42 / (h * h)) : 0;
-    for (let s = 0; s < steps; s++) {
+    for (this.left += Math.min(dt, 1 / 20); this.left >= STEP; this.left -= STEP) {
       for (let i = from; i <= to; i++) {
         if (pinned[i]) continue;
         for (let k = 0; k < 3; k++) {
           const j = i * 3 + k;
-          const pull = (offset[j - 3]! + offset[j + 3]! - 2 * offset[j]!) * stiff - offset[j]! * HOLD;
-          speed[j]! += pull * h;
-          speed[j]! *= 1 - DAMP * h;
+          const pull = (offset[j - 3]! + offset[j + 3]! - 2 * offset[j]!) * STIFF - offset[j]! * HOLD;
+          speed[j]! += pull * STEP;
+          speed[j]! *= 1 - DAMP * STEP;
         }
       }
       for (let i = from; i <= to; i++) {
         if (pinned[i]) continue;
-        for (let k = 0; k < 3; k++) offset[i * 3 + k]! += speed[i * 3 + k]! * h;
+        for (let k = 0; k < 3; k++) offset[i * 3 + k]! += speed[i * 3 + k]! * STEP;
       }
     }
     this.upload(from - 1, to + 1);
