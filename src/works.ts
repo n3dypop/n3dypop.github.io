@@ -398,12 +398,15 @@ const small = (w: Work, n: number) =>
     </div>
   </div>`);
 
+/** How many small ones hang side by side. */
+const abreast = (n: number) => (n === 4 ? 2 : Math.min(n, 3));
+
 export function renderWorks(): string {
   let n = 0;
   return FAMILIES.map(({ id, title, works: [first, ...rest] }) => `
 <section class="family" aria-labelledby="${id}">
   <h3 id="${id}"><span lang="ja"${edge(title.ja)}>${title.ja}</span><span lang="en"${edge(title.en)}>${title.en}</span></h3>
   <div class="row row--large">${large(first!, n++)}</div>
-  <div class="row row--${rest.length}">${rest.map((w) => small(w, n++)).join('')}</div>
+  <div class="row row--${abreast(rest.length)}">${rest.map((w) => small(w, n++)).join('')}</div>
 </section>`).join('\n');
 }
