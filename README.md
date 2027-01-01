@@ -1,6 +1,6 @@
 # n3dypop
 
-The portfolio site of [n3dypop](https://github.com/n3dypop), at <https://n3dypop.github.io/>. One silver chain runs from the top of the page to the bottom. Thirteen works from GitHub hang from it as charms, in four families with an hour of the day each, and the sunlight on the wall behind them goes from morning to night as the page scrolls. Held to the light, the silver throws what a work puts on a screen onto the wall. At dusk there is a small game that strings beads on a necklace, one note each.
+The portfolio site of [n3dypop](https://github.com/n3dypop), at <https://n3dypop.github.io/>. One silver chain runs from the top of the page to the bottom. Twelve works from GitHub hang from it as charms, in four families with an hour of the day each, and the sunlight on the wall behind them goes from morning to night as the page scrolls. Held to the light, the silver throws what a work puts on a screen onto the wall. At dusk there is a small game that strings beads on a necklace, one note each.
 
 ![The name n3dypop in silver letters on a chain, in front of a sunlit wall](public/og.jpg)
 

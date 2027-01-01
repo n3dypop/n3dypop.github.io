@@ -242,7 +242,7 @@ const FAMILIES: Family[] = [
           ja: 'リポジトリにAIの点検係をつける、GitHub Actionsのワークフロー集。Claude CodeとOpenAIのAPIが互いの仕事を確かめ、書き込みの前には機械的な検査が必ず入ります。',
           en: 'GitHub Actions workflows that give a repository an AI review team. Claude Code and the OpenAI API check each other, with mechanical gates before every write.',
         },
-        made: [['JavaScript', 99.6], ['PowerShell', 0.4]],
+        made: [['JavaScript', 99.7], ['PowerShell', 0.3]],
         runsOn: { ja: 'GitHub Actions、Node.js 22', en: 'GitHub Actions, Node.js 22' },
         screen: {
           file: 'repo-autopilot',
@@ -298,21 +298,6 @@ const FAMILIES: Family[] = [
         },
         made: [['JavaScript', 96.8], ['PowerShell', 3.2]],
         runsOn: { ja: 'DeepSeek Harness 0.2系', en: 'DeepSeek Harness 0.2' },
-      },
-      {
-        repo: 'agent-combination-skills',
-        figure: 'agent-combination',
-        // Paper.
-        stone: 'pearl',
-        title: 'agent-combination',
-        short: { ja: 'AIどうしが同じプロジェクトで働くためのスキル', en: 'A skill for agents that share a project' },
-        about: {
-          ja: 'CodexやClaude Codeが同じプロジェクトで一緒に働くためのスキル。設計のすり合わせ、仕事の受け渡し、互いのレビューの進め方を決めておきます。',
-          en: 'A skill for agents such as Codex and Claude Code that share a project: agreeing on a design, handing off work, reviewing each other.',
-        },
-        made: [],
-        madeNote: { ja: '文書 1000', en: 'Documents 1000' },
-        runsOn: { ja: 'Codex、Claude Codeなど', en: 'Codex, Claude Code and others' },
       },
       {
         repo: 'ToolkitDevelopment-Vault',

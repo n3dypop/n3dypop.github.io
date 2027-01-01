@@ -131,20 +131,6 @@ export const MOVES: Record<string, (f: Figure) => Move> = {
     };
   },
 
-  /** Two rings through each other: the lower one swings by itself. */
-  'agent-combination'(f) {
-    const low = part(f, 'low');
-    const s = loose();
-    return {
-      step(dt, _t, it) {
-        s.v += (-24 * (s.a + it.angle * 0.9) - 1.1 * s.v - it.speed * 2.2) * dt;
-        s.a = THREE.MathUtils.clamp(s.a + s.v * dt, -0.5, 0.5);
-        low.rotation.z = s.a;
-      },
-      strike: () => (s.v += 2.6),
-    };
-  },
-
   /** What is left in the bottle stays level. */
   headroom(f) {
     const at = new THREE.Vector3();
