@@ -1184,6 +1184,17 @@ html[data-lang='en'] .work__facts div {
   }
 }
 
+/* A long word needs the whole width, so the name goes on below its stone. */
+@media (max-width: 350px) {
+  .work--small h4 {
+    display: block;
+  }
+  .work--small h4 .gem {
+    float: left;
+    margin-right: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stamp,
   .stamp::before,
